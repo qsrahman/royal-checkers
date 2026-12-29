@@ -8,10 +8,12 @@
 #include "ai/ai_worker.h"
 #include "game/game.h"
 #include "storage/persistence.h"
+#include "storage/settings.h"
 #include "ui/board_panel.h"
 #include "ui/game_setup.h"
 #include "ui/move_selector.h"
 #include "ui/sidebar_panel.h"
+#include "ui/sound_player.h"
 
 namespace checkers {
 
@@ -47,6 +49,9 @@ private:
     void RequestAiMoveIfDue();
     // Runs on the UI thread with the worker's result.
     void OnAiResult(wxThreadEvent& event);
+    void ShowSettings();
+    // Plays the sound for a turn just played; silent when muted.
+    void PlayTurnSound(const checkers::Move& move);
     void ShowGameOver();
     void RefreshView();
 
@@ -61,6 +66,8 @@ private:
     // after a two-player game.
     ComputerOpponent lastComputer_;
     MoveSelector selector_;
+    Settings settings_;
+    SoundPlayer sound_;
     BoardPanel* boardPanel_;
     SidebarPanel* sidebar_;
     // Identifies the game position an AI request was made for. OnGameChanged advances it, so a

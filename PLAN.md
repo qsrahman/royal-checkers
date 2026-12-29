@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1–3.3, 4.1–4.5 and 5.1 complete, plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Step 5.2 (settings and sound).
+**Status:** Steps 1.1–3.3, 4.1–4.5, 5.1 and 5.2 complete, plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Step 5.3 (statistics).
 
 ## Phase 1 — Project foundation
 
@@ -170,7 +170,7 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 **Verify:** Round-trip normal, capture, multi-jump, promotion, draw-relevant, and human-vs-AI states. Test malformed, incomplete, and unsupported-version files, and loading while the AI is thinking.
 
-### Step 5.2: Settings and sound
+### Step 5.2: Settings and sound (complete)
 - Commit CC0/permissively licensed move, capture, promotion, and game-end sounds under `assets/` with attribution.
 - Add mute and volume settings.
 - Persist settings as JSON in Application Support.

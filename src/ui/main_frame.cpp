@@ -2,6 +2,7 @@
 
 #include "ui/game_text.h"
 #include "ui/new_game_dialog.h"
+#include "ui/settings_dialog.h"
 
 namespace checkers {
 
@@ -50,6 +51,10 @@ MainFrame::MainFrame()
     });
     Bind(kAiResultEvent, &MainFrame::OnAiResult, this);
 
+    // A missing file means defaults. A damaged one also does, and is left alone until the user
+    // changes a setting, so nothing is lost silently.
+    settings_ = loadSettingsFromFile(defaultSettingsPath()).settings;
+
     // The first game: the human plays Black against a Medium computer.
     GameSetup first;
     first.computer = ComputerOpponent{ Side::Red, Difficulty::Medium };
@@ -72,6 +77,8 @@ void MainFrame::BuildMenuBar() {
     game->Append(wxID_UNDO, "&Undo\tCtrl+Z");
     game->Append(wxID_REDO, "&Redo\tCtrl+Shift+Z");
     game->AppendSeparator();
+    game->Append(wxID_PREFERENCES, "&Settings...\tCtrl+,");
+    game->AppendSeparator();
     game->Append(wxID_EXIT);
 
     auto* view = new wxMenu;
@@ -88,6 +95,7 @@ void MainFrame::BuildMenuBar() {
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { LoadGame(); }, kLoadId);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { OnUndo(); }, wxID_UNDO);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { OnRedo(); }, wxID_REDO);
+    Bind(wxEVT_MENU, [this](wxCommandEvent&) { ShowSettings(); }, wxID_PREFERENCES);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { Close(); }, wxID_EXIT);
     Bind(
         wxEVT_MENU,
@@ -121,6 +129,7 @@ void MainFrame::OnSquareClicked(Square square) {
         return;
     }
     game_.playMove(selector_.completedMove());
+    PlayTurnSound(*game_.lastMove());
     OnGameChanged();
     if (pieceSquare.has_value()) {
         boardPanel_->StartSlide(shownBefore, { *pieceSquare, square }, [this] { OnMoveShown(); });
@@ -225,9 +234,9 @@ void MainFrame::LoadGame() {
     // The computer's name field belongs to BeginGame; the other is the player's own.
     for (const Side side : { Side::Black, Side::Red }) {
         if (!setup_.isComputer(side)) {
-            sidebar_->SetNameText(side, wxString::FromUTF8(side == Side::Black
-                                                               ? loaded.data->blackName
-                                                               : loaded.data->redName));
+            sidebar_->SetNameText(side,
+                                  wxString::FromUTF8(side == Side::Black ? loaded.data->blackName
+                                                                         : loaded.data->redName));
         }
     }
     RefreshView();
@@ -268,6 +277,7 @@ void MainFrame::OnAiResult(wxThreadEvent& event) {
     OnGameChanged();
 
     const auto& move = *reply.result.bestMove;
+    PlayTurnSound(move);
     std::vector<Square> path{ move.from };
     path.insert(path.end(), move.landings.begin(), move.landings.end());
     boardPanel_->StartSlide(before, path, [this] { OnMoveShown(); });
@@ -281,6 +291,23 @@ void MainFrame::OnMoveShown() {
     // The computer answers once the move it replies to is on the board, so its own slide
     // never cuts the human's short.
     RequestAiMoveIfDue();
+}
+
+void MainFrame::PlayTurnSound(const checkers::Move& move) {
+    sound_.Play(cueFor(move, game_.status()), settings_);
+}
+
+void MainFrame::ShowSettings() {
+    SettingsDialog dialog(
+        this, settings_, [this](const Settings& preview) { sound_.Play(SoundCue::Move, preview); });
+    if (dialog.ShowModal() != wxID_OK) {
+        return;
+    }
+    settings_ = dialog.settings();
+    if (const auto error = saveSettingsToFile(defaultSettingsPath(), settings_)) {
+        wxMessageBox("The settings could not be saved: " + wxString::FromUTF8(*error), "Settings",
+                     wxOK | wxICON_WARNING, this);
+    }
 }
 
 void MainFrame::ShowGameOver() {

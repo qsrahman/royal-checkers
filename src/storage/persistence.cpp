@@ -2,12 +2,10 @@
 
 #include <nlohmann/json.hpp>
 
-#include <cstdlib>
-#include <fstream>
-#include <iterator>
 #include <stdexcept>
-#include <system_error>
 #include <vector>
+
+#include "storage/file_io.h"
 
 namespace checkers {
 
@@ -324,64 +322,27 @@ LoadResult parseGame(std::string_view text) {
 }
 
 std::optional<std::string> saveGameToFile(const std::filesystem::path& path, const SaveData& data) {
-    std::error_code error;
-    if (path.has_parent_path()) {
-        std::filesystem::create_directories(path.parent_path(), error);
-        if (error) {
-            return "could not create " + path.parent_path().string() + ": " + error.message();
-        }
-    }
-
-    const std::string text = serializeGame(data);
-    std::filesystem::path temporary = path;
-    temporary += ".tmp";
-    {
-        std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
-        out << text;
-        out.flush();
-        if (!out) {
-            out.close();
-            std::filesystem::remove(temporary, error);
-            return "could not write " + temporary.string();
-        }
-    }
-    std::filesystem::rename(temporary, path, error);
-    if (error) {
-        std::error_code ignored;
-        std::filesystem::remove(temporary, ignored);
-        return "could not replace " + path.string() + ": " + error.message();
-    }
-    return std::nullopt;
+    return writeFileAtomically(path, serializeGame(data));
 }
 
 LoadResult loadGameFromFile(const std::filesystem::path& path) {
+    const FileText file = readSmallFile(path, kMaxSaveBytes);
     LoadResult result;
-    std::error_code error;
-    if (!std::filesystem::is_regular_file(path, error)) {
-        result.error = "No saved game was found.";
-        return result;
+    switch (file.status) {
+        case FileText::Status::Missing:
+            result.error = "No saved game was found.";
+            return result;
+        case FileText::Status::Unusable:
+            result.error = "the save file is not usable: " + file.error;
+            return result;
+        case FileText::Status::Ok:
+            break;
     }
-    const std::uintmax_t size = std::filesystem::file_size(path, error);
-    if (error || size > kMaxSaveBytes) {
-        result.error = "the save file is not a usable size";
-        return result;
-    }
-    std::ifstream in(path, std::ios::binary);
-    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    if (in.bad()) {
-        result.error = "the save file could not be read";
-        return result;
-    }
-    return parseGame(text);
+    return parseGame(file.text);
 }
 
 std::filesystem::path defaultSavePath() {
-    const char* home = std::getenv("HOME");
-    if (home == nullptr || *home == '\0') {
-        return {};
-    }
-    return std::filesystem::path(home) / "Library" / "Application Support" / "Royal Checkers" /
-           "save.json";
+    return userDataFile("save.json");
 }
 
 }  // namespace checkers

@@ -6,6 +6,11 @@ project(RoyalCheckers
     LANGUAGES CXX
 )
 
+if(APPLE)
+    # Sound playback uses NSSound (src/ui/sound_player.mm).
+    enable_language(OBJCXX)
+endif()
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -58,7 +63,9 @@ target_link_libraries(royal_checkers_ai PUBLIC royal_checkers_game Threads::Thre
 target_compile_options(royal_checkers_ai PRIVATE ${ROYAL_CHECKERS_WARNING_OPTIONS})
 
 add_library(royal_checkers_storage STATIC
+    src/storage/file_io.cpp
     src/storage/persistence.cpp
+    src/storage/settings.cpp
 )
 
 target_link_libraries(royal_checkers_storage PUBLIC royal_checkers_ai nlohmann_json::nlohmann_json)
@@ -68,10 +75,22 @@ add_library(royal_checkers_ui_logic STATIC
     src/ui/game_setup.cpp
     src/ui/game_text.cpp
     src/ui/move_selector.cpp
+    src/ui/sound.cpp
 )
 
 target_link_libraries(royal_checkers_ui_logic PUBLIC royal_checkers_game royal_checkers_ai)
 target_compile_options(royal_checkers_ui_logic PRIVATE ${ROYAL_CHECKERS_WARNING_OPTIONS})
+
+# Sound effects are copied into Contents/Resources/sounds, where SoundPlayer looks for them.
+set(ROYAL_CHECKERS_SOUNDS
+    assets/sounds/move.wav
+    assets/sounds/capture.wav
+    assets/sounds/promotion.wav
+    assets/sounds/game_end.wav
+)
+set_source_files_properties(${ROYAL_CHECKERS_SOUNDS} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/sounds)
+
+set_source_files_properties(src/ui/sound_player.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 
 add_executable(royal_checkers
     MACOSX_BUNDLE
@@ -79,7 +98,10 @@ add_executable(royal_checkers
     src/ui/board_panel.cpp
     src/ui/main_frame.cpp
     src/ui/new_game_dialog.cpp
+    src/ui/settings_dialog.cpp
     src/ui/sidebar_panel.cpp
+    src/ui/sound_player.mm
+    ${ROYAL_CHECKERS_SOUNDS}
 )
 
 target_link_libraries(royal_checkers PRIVATE royal_checkers_storage royal_checkers_ui_logic ${wxWidgets_LIBRARIES})
