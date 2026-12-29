@@ -4,9 +4,11 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
+**Status:** Step 1.1 complete. Next: Step 1.2 (packaging smoke test).
+
 ## Phase 1 — Project foundation
 
-### Step 1.1: Repository, build skeleton, and test infrastructure
+### Step 1.1: Repository, build skeleton, and test infrastructure (complete)
 - Initialize git and ignore build output.
 - CMake project using C++17, wxWidgets 3.2+, and GoogleTest pinned via FetchContent with a URL hash.
 - Add the application entry point and a minimal wxWidgets window.

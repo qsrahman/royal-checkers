@@ -2,6 +2,10 @@
 
 A classic American/English Checkers desktop game for macOS, built with C++17 and wxWidgets.
 
+## Status
+
+Early development. Step 1.1 (build skeleton and headless test infrastructure) is complete: the project builds, runs its smoke test, and opens an empty wxWidgets window. Game rules, board UI, AI, and persistence are not implemented yet. See [PLAN.md](PLAN.md) for progress and [DECISIONS.md](DECISIONS.md) for recorded decisions.
+
 ## Features
 
 Planned first-release features:
@@ -26,7 +30,7 @@ See [SPECS.md](SPECS.md) for the complete requirements, [PLAN.md](PLAN.md) for t
 - C++17-capable compiler (Apple Clang or another supported compiler).
 - CMake 3.20 or later.
 - wxWidgets 3.2 or later.
-- GoogleTest for tests (configured by the project build).
+- GoogleTest for tests (pinned and fetched by CMake at configure time; the first configure needs network access).
 - A package manager such as Homebrew is a convenient way to install local development dependencies.
 
 Example dependency installation with Homebrew:
@@ -35,7 +39,7 @@ Example dependency installation with Homebrew:
 brew install cmake wxwidgets
 ```
 
-The exact wxWidgets discovery settings may depend on the Homebrew installation and CMake configuration.
+The exact wxWidgets discovery settings may depend on the Homebrew installation and CMake configuration. The current build has been verified with CMake 4.5.2 and Homebrew wxWidgets 3.4.0 on Apple Clang.
 
 ## Build
 
@@ -52,7 +56,11 @@ Run tests:
 ctest --test-dir build --output-on-failure
 ```
 
-Launch the application from the build output location determined by the active CMake generator and target configuration.
+Launch the application:
+
+```sh
+open build/RoyalCheckers.app
+```
 
 ## Packaging
 
@@ -65,6 +73,8 @@ Packaging details and signing/notarization status must be documented by the rele
 
 ## Project structure
 
+Planned layout (see SPECS.md §10):
+
 ```text
 src/
 ├── main.cpp
@@ -72,15 +82,15 @@ src/
 ├── ai/         # Minimax search and evaluation
 ├── ui/         # wxWidgets interface
 └── storage/    # Save files, settings, and statistics
-tests/          # Engine, AI, and persistence tests
-assets/         # Images and sound effects
+tests/          # Smoke, engine, AI, and persistence tests
+assets/         # CC0/permissively licensed images and sounds, with attribution
 ```
 
 Keep the architecture compact. Add files only when they establish a useful responsibility boundary.
 
 ## Development
 
-Work through `PLAN.md` one step at a time. Read `AGENTS.md` for coding, architecture, testing, and workflow constraints.
+Work through `PLAN.md` one step at a time. Read `AGENTS.md` for coding, architecture, testing, and workflow constraints. Record new product or technical choices in `DECISIONS.md`.
 
 The game engine must remain independent of wxWidgets. All legal moves—including AI moves—must come from the same authoritative rules implementation.
 

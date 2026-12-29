@@ -2,7 +2,7 @@
 
 ## Mission
 
-Implement Royal Checkers according to `SPECS.md` and `PLAN.md`. Work incrementally, preserve the agreed scope, and favor correctness and simplicity over abstraction.
+Implement Royal Checkers according to `SPECS.md`, `PLAN.md`, and the recorded decisions in `DECISIONS.md`. Work incrementally, preserve the agreed scope, and favor correctness and simplicity over abstraction. Record new product or implementation decisions in `DECISIONS.md`.
 
 ## Before changing code
 
