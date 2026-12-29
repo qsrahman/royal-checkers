@@ -63,8 +63,7 @@ public:
 
 private:
     struct Snapshot {
-        Board board;
-        Side sideToMove = Side::Black;
+        PositionKey position;
         int noProgressPlies = 0;
     };
 
@@ -73,6 +72,7 @@ private:
 
     // states_[currentIndex_] is the current state and moves_[i] leads from states_[i]
     // to states_[i + 1]. Entries after currentIndex_ form the redo branch.
+    // Each snapshot stores the PositionKey used for repetition detection.
     std::vector<Snapshot> states_;
     std::vector<Move> moves_;
     std::size_t currentIndex_ = 0;

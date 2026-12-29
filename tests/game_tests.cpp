@@ -35,6 +35,20 @@ Move ordinary(int fromRow, int fromCol, int toRow, int toCol, bool promoted = fa
     return makeMove({ at(fromRow, fromCol), at(toRow, toCol) }, {}, promoted);
 }
 
+const std::vector<Square> kTopCycle = {
+    { 0, 1 }, { 1, 2 }, { 0, 3 }, { 1, 4 }, { 0, 5 }, { 1, 6 }, { 2, 7 },
+    { 3, 6 }, { 2, 5 }, { 3, 4 }, { 2, 3 }, { 3, 2 }, { 2, 1 }, { 1, 0 },
+};
+
+const std::vector<Square> kBottomCycle = {
+    { 7, 2 }, { 6, 3 }, { 7, 4 }, { 6, 5 }, { 5, 6 }, { 4, 5 },
+    { 5, 4 }, { 4, 3 }, { 5, 2 }, { 4, 1 }, { 5, 0 }, { 6, 1 },
+};
+
+Move cycleMove(const std::vector<Square>& cycle, std::size_t index) {
+    return makeMove({ cycle[index], cycle[(index + 1) % cycle.size()] });
+}
+
 TEST(GameTest, NewGameStartsWithStandardPositionAndBlackToMove) {
     Game game;
 
@@ -285,33 +299,20 @@ TEST(GameTest, ThreefoldRepetitionDrawsAndIsTerminal) {
 }
 
 TEST(GameTest, FortyMoveRuleDrawsAfterEightyNoProgressPlies) {
-    const std::vector<Square> blackCycle = {
-        { 0, 1 }, { 1, 2 }, { 0, 3 }, { 1, 4 }, { 0, 5 }, { 1, 6 }, { 2, 7 },
-        { 3, 6 }, { 2, 5 }, { 3, 4 }, { 2, 3 }, { 3, 2 }, { 2, 1 }, { 1, 0 },
-    };
-    const std::vector<Square> redCycle = {
-        { 7, 2 }, { 6, 3 }, { 7, 4 }, { 6, 5 }, { 5, 6 }, { 4, 5 },
-        { 5, 4 }, { 4, 3 }, { 5, 2 }, { 4, 1 }, { 5, 0 }, { 6, 1 },
-    };
-
     Board board;
-    board.setPiece(blackCycle.front(), king(Side::Black));
-    board.setPiece(redCycle.front(), king(Side::Red));
+    board.setPiece(kTopCycle.front(), king(Side::Black));
+    board.setPiece(kBottomCycle.front(), king(Side::Red));
     Game game(board, Side::Black);
 
-    std::size_t blackIndex = 0;
-    std::size_t redIndex = 0;
+    std::size_t topIndex = 0;
+    std::size_t bottomIndex = 0;
     for (int ply = 0; ply < 80; ++ply) {
         if (ply % 2 == 0) {
-            const std::size_t next = (blackIndex + 1) % blackCycle.size();
-            ASSERT_TRUE(game.playMove(makeMove({ blackCycle[blackIndex], blackCycle[next] })))
-                << "ply " << ply;
-            blackIndex = next;
+            ASSERT_TRUE(game.playMove(cycleMove(kTopCycle, topIndex))) << "ply " << ply;
+            topIndex = (topIndex + 1) % kTopCycle.size();
         } else {
-            const std::size_t next = (redIndex + 1) % redCycle.size();
-            ASSERT_TRUE(game.playMove(makeMove({ redCycle[redIndex], redCycle[next] })))
-                << "ply " << ply;
-            redIndex = next;
+            ASSERT_TRUE(game.playMove(cycleMove(kBottomCycle, bottomIndex))) << "ply " << ply;
+            bottomIndex = (bottomIndex + 1) % kBottomCycle.size();
         }
         if (ply < 79) {
             EXPECT_EQ(game.status(), GameStatus::Ongoing) << "ply " << ply;
@@ -321,8 +322,7 @@ TEST(GameTest, FortyMoveRuleDrawsAfterEightyNoProgressPlies) {
     EXPECT_EQ(game.status(), GameStatus::Draw);
     EXPECT_TRUE(game.legalMoves().empty());
 
-    const Move nextMove =
-        makeMove({ blackCycle[blackIndex], blackCycle[(blackIndex + 1) % blackCycle.size()] });
+    const Move nextMove = cycleMove(kTopCycle, topIndex);
     EXPECT_FALSE(game.isLegalMove(nextMove));
 
     const Board before = game.board();
@@ -347,19 +347,10 @@ TEST(GameTest, FortyMoveRuleDrawsAfterEightyNoProgressPlies) {
 }
 
 TEST(GameTest, CaptureResetsNoProgressCounter) {
-    const std::vector<Square> blackCycle = {
-        { 0, 1 }, { 1, 2 }, { 0, 3 }, { 1, 4 }, { 0, 5 }, { 1, 6 }, { 2, 7 },
-        { 3, 6 }, { 2, 5 }, { 3, 4 }, { 2, 3 }, { 3, 2 }, { 2, 1 }, { 1, 0 },
-    };
-    const std::vector<Square> redCycle = {
-        { 7, 2 }, { 6, 3 }, { 7, 4 }, { 6, 5 }, { 5, 6 }, { 4, 5 },
-        { 5, 4 }, { 4, 3 }, { 5, 2 }, { 4, 1 }, { 5, 0 }, { 6, 1 },
-    };
-
     Board board;
     board.setPiece({ 2, 3 }, king(Side::Black));
     board.setPiece({ 1, 2 }, man(Side::Red));
-    board.setPiece(redCycle.front(), king(Side::Red));
+    board.setPiece(kBottomCycle.front(), king(Side::Red));
     Game game(board, Side::Black);
 
     const Move capture = makeMove({ at(2, 3), at(0, 1) }, { man(Side::Red) });
@@ -368,19 +359,15 @@ TEST(GameTest, CaptureResetsNoProgressCounter) {
     EXPECT_EQ(game.sideToMove(), Side::Red);
     EXPECT_EQ(game.status(), GameStatus::Ongoing);
 
-    std::size_t blackIndex = 0;
-    std::size_t redIndex = 0;
+    std::size_t topIndex = 0;
+    std::size_t bottomIndex = 0;
     for (int ply = 0; ply < 80; ++ply) {
         if (ply % 2 == 0) {
-            const std::size_t next = (redIndex + 1) % redCycle.size();
-            ASSERT_TRUE(game.playMove(makeMove({ redCycle[redIndex], redCycle[next] })))
-                << "ply " << ply;
-            redIndex = next;
+            ASSERT_TRUE(game.playMove(cycleMove(kBottomCycle, bottomIndex))) << "ply " << ply;
+            bottomIndex = (bottomIndex + 1) % kBottomCycle.size();
         } else {
-            const std::size_t next = (blackIndex + 1) % blackCycle.size();
-            ASSERT_TRUE(game.playMove(makeMove({ blackCycle[blackIndex], blackCycle[next] })))
-                << "ply " << ply;
-            blackIndex = next;
+            ASSERT_TRUE(game.playMove(cycleMove(kTopCycle, topIndex))) << "ply " << ply;
+            topIndex = (topIndex + 1) % kTopCycle.size();
         }
         if (ply < 79) {
             EXPECT_EQ(game.status(), GameStatus::Ongoing) << "ply " << ply;
@@ -391,18 +378,9 @@ TEST(GameTest, CaptureResetsNoProgressCounter) {
 }
 
 TEST(GameTest, PromotionResetsNoProgressCounter) {
-    const std::vector<Square> topCycle = {
-        { 0, 1 }, { 1, 2 }, { 0, 3 }, { 1, 4 }, { 0, 5 }, { 1, 6 }, { 2, 7 },
-        { 3, 6 }, { 2, 5 }, { 3, 4 }, { 2, 3 }, { 3, 2 }, { 2, 1 }, { 1, 0 },
-    };
-    const std::vector<Square> bottomCycle = {
-        { 7, 2 }, { 6, 3 }, { 7, 4 }, { 6, 5 }, { 5, 6 }, { 4, 5 },
-        { 5, 4 }, { 4, 3 }, { 5, 2 }, { 4, 1 }, { 5, 0 }, { 6, 1 },
-    };
-
     Board board;
     board.setPiece({ 6, 1 }, man(Side::Black));
-    board.setPiece(topCycle.front(), king(Side::Red));
+    board.setPiece(kTopCycle.front(), king(Side::Red));
     Game game(board, Side::Black);
 
     const Move promotion = ordinary(6, 1, 7, 2, true);
@@ -417,15 +395,11 @@ TEST(GameTest, PromotionResetsNoProgressCounter) {
     std::size_t bottomIndex = 0;
     for (int ply = 0; ply < 80; ++ply) {
         if (ply % 2 == 0) {
-            const std::size_t next = (topIndex + 1) % topCycle.size();
-            ASSERT_TRUE(game.playMove(makeMove({ topCycle[topIndex], topCycle[next] })))
-                << "ply " << ply;
-            topIndex = next;
+            ASSERT_TRUE(game.playMove(cycleMove(kTopCycle, topIndex))) << "ply " << ply;
+            topIndex = (topIndex + 1) % kTopCycle.size();
         } else {
-            const std::size_t next = (bottomIndex + 1) % bottomCycle.size();
-            ASSERT_TRUE(game.playMove(makeMove({ bottomCycle[bottomIndex], bottomCycle[next] })))
-                << "ply " << ply;
-            bottomIndex = next;
+            ASSERT_TRUE(game.playMove(cycleMove(kBottomCycle, bottomIndex))) << "ply " << ply;
+            bottomIndex = (bottomIndex + 1) % kBottomCycle.size();
         }
         if (ply < 79) {
             EXPECT_EQ(game.status(), GameStatus::Ongoing) << "ply " << ply;

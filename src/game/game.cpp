@@ -21,15 +21,15 @@ GameStatus winStatus(Side winner) noexcept {
 Game::Game() : Game(Board::startingPosition(), Side::Black) {}
 
 Game::Game(Board board, Side sideToMove) {
-    states_.push_back({ std::move(board), sideToMove, 0 });
+    states_.push_back({ PositionKey{ std::move(board), sideToMove }, 0 });
 }
 
 const Board& Game::board() const noexcept {
-    return currentState().board;
+    return currentState().position.board;
 }
 
 Side Game::sideToMove() const noexcept {
-    return currentState().sideToMove;
+    return currentState().position.sideToMove;
 }
 
 GameStatus Game::status() const {
@@ -81,8 +81,8 @@ bool Game::playMove(const Move& move) {
 
     const Snapshot& current = currentState();
     Snapshot next;
-    next.board = applyMove(current.board, move);
-    next.sideToMove = otherSide(current.sideToMove);
+    next.position.board = applyMove(current.position.board, move);
+    next.position.sideToMove = otherSide(current.position.sideToMove);
     // Draw rules only apply between complete turns, never mid-capture sequence.
     if (move.isCapture() || move.promoted) {
         next.noProgressPlies = 0;
@@ -124,7 +124,7 @@ std::vector<HistoryEntry> Game::moveHistory() const {
     std::vector<HistoryEntry> history;
     history.reserve(currentIndex_);
     for (std::size_t i = 0; i < currentIndex_; ++i) {
-        history.push_back({ states_[i].sideToMove, moves_[i] });
+        history.push_back({ states_[i].position.sideToMove, moves_[i] });
     }
     return history;
 }
@@ -134,11 +134,10 @@ const Game::Snapshot& Game::currentState() const noexcept {
 }
 
 bool Game::isThreefoldRepetition() const {
-    const Snapshot& current = currentState();
+    const PositionKey& current = currentState().position;
     int occurrences = 0;
     for (std::size_t i = 0; i <= currentIndex_; ++i) {
-        const Snapshot& state = states_[i];
-        if (state.board == current.board && state.sideToMove == current.sideToMove) {
+        if (states_[i].position == current) {
             if (++occurrences >= 3) {
                 return true;
             }

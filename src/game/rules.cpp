@@ -94,6 +94,28 @@ void collectCaptureSequences(const Board& board, Side side, Square origin, Squar
     }
 }
 
+void appendOrdinaryMoves(std::vector<Move>& moves, const Board& board, Side side, Square from,
+                         const Piece& piece) {
+    if (piece.type == PieceType::Man) {
+        const int nextRow = from.row + forwardDelta(side);
+        for (const int dCol : kFileDeltas) {
+            const Square to{ nextRow, from.col + dCol };
+            if (isEmptyPlayableSquare(board, to)) {
+                moves.push_back(Move{ from, { to }, {}, isPromotionRank(side, to.row) });
+            }
+        }
+    } else {
+        for (const int dRow : kRankDeltas) {
+            for (const int dCol : kFileDeltas) {
+                const Square to{ from.row + dRow, from.col + dCol };
+                if (isEmptyPlayableSquare(board, to)) {
+                    moves.push_back(Move{ from, { to }, {}, false });
+                }
+            }
+        }
+    }
+}
+
 }  // namespace
 
 std::vector<Move> generateOrdinaryMoves(const Board& board, Side side) {
@@ -106,61 +128,21 @@ std::vector<Move> generateOrdinaryMoves(const Board& board, Side side) {
             if (!piece.has_value() || piece->side != side) {
                 continue;
             }
-
-            if (piece->type == PieceType::Man) {
-                const int nextRow = row + forwardDelta(side);
-                for (const int dCol : kFileDeltas) {
-                    const Square to{ nextRow, col + dCol };
-                    if (isEmptyPlayableSquare(board, to)) {
-                        moves.push_back(Move{ from, { to }, {}, isPromotionRank(side, to.row) });
-                    }
-                }
-            } else {
-                for (const int dRow : kRankDeltas) {
-                    for (const int dCol : kFileDeltas) {
-                        const Square to{ row + dRow, col + dCol };
-                        if (isEmptyPlayableSquare(board, to)) {
-                            moves.push_back(Move{ from, { to }, {}, false });
-                        }
-                    }
-                }
-            }
+            appendOrdinaryMoves(moves, board, side, from, *piece);
         }
     }
     return moves;
 }
 
 bool isOrdinaryMoveValid(const Board& board, Side side, const Move& move) {
-    if (!isPlayableSquare(move.from) || move.landings.size() != 1 || !move.captured.empty()) {
-        return false;
-    }
-
-    const Square to = move.landings.front();
-    if (!isPlayableSquare(to)) {
-        return false;
-    }
-
     const auto piece = board.pieceAt(move.from);
-    if (!piece.has_value() || piece->side != side || board.pieceAt(to).has_value()) {
+    if (!piece.has_value() || piece->side != side) {
         return false;
     }
 
-    const int dRow = to.row - move.from.row;
-    const int dCol = to.col - move.from.col;
-    if (dCol != -1 && dCol != 1) {
-        return false;
-    }
-
-    if (piece->type == PieceType::King) {
-        if (dRow != -1 && dRow != 1) {
-            return false;
-        }
-    } else if (dRow != forwardDelta(side)) {
-        return false;
-    }
-
-    const bool promotes = piece->type == PieceType::Man && isPromotionRank(side, to.row);
-    return move.promoted == promotes;
+    std::vector<Move> candidates;
+    appendOrdinaryMoves(candidates, board, side, move.from, *piece);
+    return std::find(candidates.begin(), candidates.end(), move) != candidates.end();
 }
 
 std::vector<Move> generateCaptureSequences(const Board& board, Side side, Square from) {
