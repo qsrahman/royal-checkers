@@ -346,6 +346,21 @@ TEST(GameTest, ThreefoldRepetitionDrawsAndIsTerminal) {
     EXPECT_EQ(game.sideToMove(), sideBefore);
 }
 
+TEST(GameTest, WinTakesPrecedenceOverNoProgressDrawOnSameTurn) {
+    Board board;
+    board.setPiece(at(0, 1), king(Side::Black));
+    board.setPiece(at(6, 1), man(Side::Black));
+    board.setPiece(at(5, 2), man(Side::Black));
+    board.setPiece(at(7, 0), man(Side::Red));
+    Game game(board, Side::Black, 79);
+    ASSERT_EQ(game.status(), GameStatus::Ongoing);
+
+    // The move reaches 80 plies and leaves Red (blocked at its corner) without a move.
+    ASSERT_TRUE(game.playMove(makeMove({ at(0, 1), at(1, 0) })));
+    EXPECT_EQ(game.turnState().noProgressPlies, 80);
+    EXPECT_EQ(game.status(), GameStatus::BlackWins);
+}
+
 TEST(GameTest, FortyMoveRuleDrawsAfterEightyNoProgressPlies) {
     Board board;
     board.setPiece(kTopCycle.front(), king(Side::Black));

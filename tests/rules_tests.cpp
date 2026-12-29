@@ -924,4 +924,27 @@ TEST(PromotionEndsCaptureTurnTest, ManChainStopsOnPromotionAndDoesNotContinueAsK
 }
 
 }  // namespace
+namespace {
+
+TEST(KingLoopTest, SequenceReturnsToOriginAndNeverJumpsAPieceTwice) {
+    Board board;
+    board.setPiece(at(3, 2), king(Side::Black));
+    board.setPiece(at(4, 3), man(Side::Red));
+    board.setPiece(at(4, 5), man(Side::Red));
+    board.setPiece(at(2, 5), man(Side::Red));
+    board.setPiece(at(2, 3), man(Side::Red));
+
+    const std::vector<Move> sequences = generateCaptureSequences(board, Side::Black, at(3, 2));
+
+    // Both directions around the diamond capture all four men and end back on the origin.
+    ASSERT_EQ(sequences.size(), 2u);
+    for (const Move& sequence : sequences) {
+        EXPECT_EQ(sequence.captured.size(), 4u);
+        EXPECT_EQ(sequence.to(), at(3, 2));
+    }
+    EXPECT_EQ(applyMove(board, sequences.front()).countPieces(Side::Red), 0);
+}
+
+}  // namespace
+
 }  // namespace checkers
