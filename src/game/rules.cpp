@@ -224,12 +224,19 @@ bool isLegalMove(const Board& board, Side side, const Move& move) {
 }
 
 Board applyMove(const Board& board, const Move& move) {
-    Board result = board;
-    assert(!move.landings.empty());
-    assert(move.captured.empty() || move.captured.size() == move.landings.size());
+    const bool isCapture = !move.captured.empty();
+    if (move.landings.empty() || (isCapture && move.captured.size() != move.landings.size()) ||
+        (!isCapture && move.landings.size() != 1)) {
+        assert(false && "applyMove requires a complete move shape");
+        return board;
+    }
 
+    Board result = board;
     const auto source = result.pieceAt(move.from);
-    assert(source.has_value());
+    if (!source.has_value()) {
+        assert(false && "applyMove requires a piece on the source square");
+        return board;
+    }
 
     Piece moved = *source;
     bool promoted = false;
@@ -237,12 +244,19 @@ Board applyMove(const Board& board, const Move& move) {
 
     for (std::size_t i = 0; i < move.landings.size(); ++i) {
         const Square next = move.landings[i];
-        if (!move.captured.empty()) {
+        if (!isPlayableSquare(next) || result.pieceAt(next).has_value()) {
+            assert(false && "applyMove requires empty playable landing squares");
+            return board;
+        }
+
+        if (isCapture) {
             const Square capturedSquare{ (current.row + next.row) / 2,
                                          (current.col + next.col) / 2 };
             const auto capturedPiece = result.pieceAt(capturedSquare);
-            assert(capturedPiece.has_value());
-            assert(*capturedPiece == move.captured[i]);
+            if (!capturedPiece.has_value() || *capturedPiece != move.captured[i]) {
+                assert(false && "applyMove captured-piece mismatch");
+                return board;
+            }
             result.clearSquare(capturedSquare);
         }
 
@@ -255,7 +269,10 @@ Board applyMove(const Board& board, const Move& move) {
         current = next;
     }
 
-    assert(promoted == move.promoted);
+    if (promoted != move.promoted) {
+        assert(false && "applyMove promotion flag mismatch");
+        return board;
+    }
     return result;
 }
 

@@ -40,12 +40,18 @@ std::optional<Piece> Board::pieceAt(Square square) const noexcept {
 }
 
 void Board::setPiece(Square square, Piece piece) {
-    assert(isPlayableSquare(square));
+    if (!isPlayableSquare(square)) {
+        assert(false && "setPiece requires a playable dark square");
+        return;
+    }
     squares_[indexOf(square)] = piece;
 }
 
 void Board::clearSquare(Square square) {
-    assert(isOnBoard(square));
+    if (!isOnBoard(square)) {
+        assert(false && "clearSquare requires an on-board square");
+        return;
+    }
     squares_[indexOf(square)].reset();
 }
 

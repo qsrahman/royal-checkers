@@ -59,7 +59,7 @@ public:
     static Board startingPosition();
 
     std::optional<Piece> pieceAt(Square square) const noexcept;
-    // Precondition: square is a playable dark square.
+    // Invalid squares are ignored in release builds and asserted in debug builds.
     void setPiece(Square square, Piece piece);
     void clearSquare(Square square);
 

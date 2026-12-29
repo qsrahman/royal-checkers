@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cassert>
 #include <vector>
 
 #include "game/board.h"
@@ -15,7 +16,11 @@ struct Move {
     std::vector<Piece> captured;
     bool promoted = false;
 
-    Square to() const noexcept { return landings.back(); }
+    // Precondition: landings is non-empty.
+    Square to() const noexcept {
+        assert(!landings.empty());
+        return landings.back();
+    }
     bool isCapture() const noexcept { return !captured.empty(); }
 };
 
@@ -46,8 +51,8 @@ std::vector<Move> generateLegalMoves(const Board& board, Side side);
 bool isLegalMove(const Board& board, Side side, const Move& move);
 
 // Applies a valid complete turn, removing all captured pieces and crowning a man that
-// reaches the opponent's back rank.
-// Precondition: move is a valid ordinary move or complete capture sequence for the side.
+// reaches the opponent's back rank. A malformed move leaves the board unchanged (and
+// asserts in debug builds); legality is the caller's responsibility.
 Board applyMove(const Board& board, const Move& move);
 
 }  // namespace checkers
