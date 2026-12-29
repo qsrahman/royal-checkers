@@ -1,5 +1,6 @@
 add_executable(royal_checkers_tests
     board_tests.cpp
+    game_tests.cpp
     rules_tests.cpp
 )
 

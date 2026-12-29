@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1–2.4 complete. Next: Step 2.5 (game progression and wins).
+**Status:** Steps 1.1–2.5 complete. Next: Step 2.6 (draw rules).
 
 ## Phase 1 — Project foundation
 
@@ -59,7 +59,7 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 **Verify:** Test branching capture sequences, forced continuation, capture removal, and promotion ending the turn.
 
-### Step 2.5: Game progression and wins
+### Step 2.5: Game progression and wins (complete)
 - Add side-to-move handling.
 - Detect win by no pieces and win by no legal moves.
 

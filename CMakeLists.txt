@@ -29,6 +29,7 @@ include(${wxWidgets_USE_FILE})
 
 add_library(royal_checkers_game STATIC
     src/game/board.cpp
+    src/game/game.cpp
     src/game/rules.cpp
 )
 
