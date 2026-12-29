@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1–2.3 complete. Next: Step 2.4 (multi-jump turns).
+**Status:** Steps 1.1–2.4 complete. Next: Step 2.5 (game progression and wins).
 
 ## Phase 1 — Project foundation
 
@@ -51,7 +51,7 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 **Verify:** Test legal/illegal jumps, both king directions, and mandatory capture globally.
 
-### Step 2.4: Multi-jump turns
+### Step 2.4: Multi-jump turns (complete)
 - Generate complete capture sequences for a selected piece.
 - Keep the same piece moving until no continuation exists.
 - Represent a complete turn as one move record and history/undo unit.

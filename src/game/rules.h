@@ -6,13 +6,22 @@
 
 namespace checkers {
 
+// A complete turn. `landings` lists the destination of each step in order, and
+// `captured` lists the pieces removed by each jump in order (empty for an ordinary
+// move). Each captured square is the midpoint between that step's start and landing.
 struct Move {
     Square from;
-    Square to;
+    std::vector<Square> landings;
+    std::vector<Piece> captured;
+    bool promoted = false;
+
+    Square to() const noexcept { return landings.back(); }
+    bool isCapture() const noexcept { return !captured.empty(); }
 };
 
 inline bool operator==(const Move& lhs, const Move& rhs) noexcept {
-    return lhs.from == rhs.from && lhs.to == rhs.to;
+    return lhs.from == rhs.from && lhs.landings == rhs.landings && lhs.captured == rhs.captured &&
+           lhs.promoted == rhs.promoted;
 }
 
 inline bool operator!=(const Move& lhs, const Move& rhs) noexcept {
@@ -23,18 +32,22 @@ inline bool operator!=(const Move& lhs, const Move& rhs) noexcept {
 std::vector<Move> generateOrdinaryMoves(const Board& board, Side side);
 bool isOrdinaryMoveValid(const Board& board, Side side, const Move& move);
 
-// Single-jump captures. Multi-jump turns are added in Step 2.4.
+// Complete capture sequences for a selected piece. A sequence continues with the same
+// piece until no further capture exists, unless a man is crowned, which ends the turn.
+std::vector<Move> generateCaptureSequences(const Board& board, Side side, Square from);
+
+// Complete capture sequences available to the side.
 std::vector<Move> generateCaptures(const Board& board, Side side);
 bool isCaptureMoveValid(const Board& board, Side side, const Move& move);
 
-// Legal moves under the mandatory-capture rule: captures if any exist for the side,
-// otherwise ordinary moves.
+// Legal complete turns under the mandatory-capture rule: complete capture sequences if
+// any exist for the side, otherwise ordinary moves.
 std::vector<Move> generateLegalMoves(const Board& board, Side side);
 bool isLegalMove(const Board& board, Side side, const Move& move);
 
-// Applies a valid ordinary move or single capture, removes the jumped piece for captures,
-// and crowns a man reaching the opponent's back rank.
-// Precondition: move is a valid ordinary move or capture for the moving side.
+// Applies a valid complete turn, removing all captured pieces and crowning a man that
+// reaches the opponent's back rank.
+// Precondition: move is a valid ordinary move or complete capture sequence for the side.
 Board applyMove(const Board& board, const Move& move);
 
 }  // namespace checkers

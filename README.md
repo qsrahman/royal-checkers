@@ -4,7 +4,7 @@ A classic American/English Checkers desktop game for macOS, built with C++17 and
 
 ## Status
 
-Early development. Steps 1.1–2.3 are complete: the project builds, launches from a copied `.app` bundle, and has a headless test suite covering the board model, standard starting position, ordinary diagonal moves with crowning, single-jump captures, and mandatory captures. Multi-jump sequences, draw rules, board UI, AI, and persistence are not implemented yet. See [PLAN.md](PLAN.md) for progress and [DECISIONS.md](DECISIONS.md) for recorded decisions.
+Early development. Steps 1.1–2.4 are complete: the project builds, launches from a copied `.app` bundle, and has a headless test suite covering the board model, standard starting position, ordinary diagonal moves with crowning, mandatory captures, and complete multi-jump turns including promotion ending a capture sequence. Game progression, wins and draws, board UI, AI, and persistence are not implemented yet. See [PLAN.md](PLAN.md) for progress and [DECISIONS.md](DECISIONS.md) for recorded decisions.
 
 ## Features
 
