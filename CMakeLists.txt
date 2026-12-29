@@ -39,6 +39,16 @@ target_compile_options(royal_checkers_game PRIVATE ${ROYAL_CHECKERS_WARNING_OPTI
 
 find_package(Threads REQUIRED)
 
+# JSON for save files; pinned by URL and hash like GoogleTest. Header-only, no extra build options.
+include(FetchContent)
+FetchContent_Declare(
+    nlohmann_json
+    URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
+    URL_HASH SHA256=42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+FetchContent_MakeAvailable(nlohmann_json)
+
 add_library(royal_checkers_ai STATIC
     src/ai/ai.cpp
     src/ai/ai_worker.cpp
@@ -46,6 +56,13 @@ add_library(royal_checkers_ai STATIC
 
 target_link_libraries(royal_checkers_ai PUBLIC royal_checkers_game Threads::Threads)
 target_compile_options(royal_checkers_ai PRIVATE ${ROYAL_CHECKERS_WARNING_OPTIONS})
+
+add_library(royal_checkers_storage STATIC
+    src/storage/persistence.cpp
+)
+
+target_link_libraries(royal_checkers_storage PUBLIC royal_checkers_ai nlohmann_json::nlohmann_json)
+target_compile_options(royal_checkers_storage PRIVATE ${ROYAL_CHECKERS_WARNING_OPTIONS})
 
 add_library(royal_checkers_ui_logic STATIC
     src/ui/game_setup.cpp
@@ -65,7 +82,7 @@ add_executable(royal_checkers
     src/ui/sidebar_panel.cpp
 )
 
-target_link_libraries(royal_checkers PRIVATE royal_checkers_ui_logic ${wxWidgets_LIBRARIES})
+target_link_libraries(royal_checkers PRIVATE royal_checkers_storage royal_checkers_ui_logic ${wxWidgets_LIBRARIES})
 
 target_include_directories(royal_checkers PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
@@ -87,7 +104,6 @@ if(ROYAL_CHECKERS_BUILD_TESTS)
     include(CTest)
     enable_testing()
 
-    include(FetchContent)
     FetchContent_Declare(
         googletest
         URL https://github.com/google/googletest/archive/refs/tags/v1.15.2.zip

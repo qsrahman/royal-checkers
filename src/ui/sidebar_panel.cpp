@@ -10,6 +10,8 @@ namespace {
 
 constexpr int kPad = 10;
 constexpr int kNumberColumnWidth = 40;
+// Characters, so at most 160 bytes of UTF-8: always within what a save file accepts.
+constexpr int kMaxNameLength = 40;
 // Marks whose turn it is with a shape, not only a highlight.
 const wxString kTurnMarker = wxString::FromUTF8("\xE2\x96\xB6");
 
@@ -99,6 +101,7 @@ wxSizer* SidebarPanel::BuildPlayerRow(PlayerRow& row, Side side) {
     row.color->SetMinSize(wxSize(44, -1));  // Aligns the name fields of both rows.
     top->Add(row.color, wxSizerFlags().CenterVertical().Border(wxRIGHT, kPad));
     row.name = new wxTextCtrl(this, wxID_ANY, defaultName(side));
+    row.name->SetMaxLength(kMaxNameLength);
     top->Add(row.name, wxSizerFlags(1).CenterVertical());
     box->Add(top, wxSizerFlags().Expand());
 
@@ -136,6 +139,15 @@ void SidebarPanel::SetComputerPlayer(std::optional<Side> side, const wxString& l
         }
     }
     computerSide_ = side;
+}
+
+wxString SidebarPanel::NameText(Side side) const {
+    return (side == Side::Black ? black_ : red_).name->GetValue();
+}
+
+void SidebarPanel::SetNameText(Side side, const wxString& text) {
+    // ChangeValue does not report a name change: the owner redraws itself.
+    RowFor(side).name->ChangeValue(text);
 }
 
 wxString SidebarPanel::PlayerName(Side side) const {

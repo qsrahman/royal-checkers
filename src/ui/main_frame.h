@@ -7,6 +7,7 @@
 
 #include "ai/ai_worker.h"
 #include "game/game.h"
+#include "storage/persistence.h"
 #include "ui/board_panel.h"
 #include "ui/game_setup.h"
 #include "ui/move_selector.h"
@@ -30,7 +31,11 @@ private:
     void StartNewGame();
     void RestartGame();
     bool ConfirmAbandon();
-    void BeginGame(const GameSetup& setup);
+    void BeginGame(const GameSetup& setup, Game game = Game());
+    // One managed save slot. Saving replaces it; loading replaces the current game only if the
+    // file is valid, and otherwise leaves everything as it was.
+    void SaveGame();
+    void LoadGame();
     // Every change to the game (move played, undo, redo, new game) goes through here so
     // that nothing stale, such as a partial selection or a search for an old position,
     // survives it. It does not start a search: the caller does, once it is time.

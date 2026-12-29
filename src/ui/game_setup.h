@@ -7,11 +7,6 @@
 
 namespace checkers {
 
-struct ComputerOpponent {
-    Side side = Side::Red;
-    Difficulty difficulty = Difficulty::Medium;
-};
-
 // How a game is played, fixed for its whole length. Without a computer opponent two people
 // share the board.
 struct GameSetup {

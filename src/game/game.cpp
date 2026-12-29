@@ -7,8 +7,6 @@ namespace checkers {
 
 namespace {
 
-constexpr int kNoProgressDrawPlies = 80;
-
 Side otherSide(Side side) noexcept {
     return side == Side::Red ? Side::Black : Side::Red;
 }
@@ -71,6 +69,18 @@ PositionKey Game::position() const noexcept {
 
 const TurnState& Game::turnState() const noexcept {
     return currentState().state;
+}
+
+const TurnState& Game::initialState() const noexcept {
+    return states_.front().state;
+}
+
+const std::vector<Move>& Game::recordedMoves() const noexcept {
+    return moves_;
+}
+
+std::size_t Game::appliedCount() const noexcept {
+    return currentIndex_;
 }
 
 std::vector<PositionKey> Game::earlierPositions() const {

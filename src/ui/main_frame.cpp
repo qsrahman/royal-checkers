@@ -7,7 +7,7 @@ namespace checkers {
 
 namespace {
 
-enum MenuId { kRestartId = wxID_HIGHEST + 1, kShowSquareNumbersId };
+enum MenuId { kRestartId = wxID_HIGHEST + 1, kSaveId, kLoadId, kShowSquareNumbersId };
 
 // What the worker thread hands to the UI thread.
 struct AiReply {
@@ -66,6 +66,9 @@ void MainFrame::BuildMenuBar() {
     game->Append(wxID_NEW, "&New Game\tCtrl+N");
     game->Append(kRestartId, "&Restart Game\tCtrl+R");
     game->AppendSeparator();
+    game->Append(kSaveId, "&Save Game\tCtrl+S");
+    game->Append(kLoadId, "&Load Saved Game\tCtrl+O");
+    game->AppendSeparator();
     game->Append(wxID_UNDO, "&Undo\tCtrl+Z");
     game->Append(wxID_REDO, "&Redo\tCtrl+Shift+Z");
     game->AppendSeparator();
@@ -81,6 +84,8 @@ void MainFrame::BuildMenuBar() {
 
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { StartNewGame(); }, wxID_NEW);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { RestartGame(); }, kRestartId);
+    Bind(wxEVT_MENU, [this](wxCommandEvent&) { SaveGame(); }, kSaveId);
+    Bind(wxEVT_MENU, [this](wxCommandEvent&) { LoadGame(); }, kLoadId);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { OnUndo(); }, wxID_UNDO);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { OnRedo(); }, wxID_REDO);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { Close(); }, wxID_EXIT);
@@ -170,9 +175,9 @@ void MainFrame::RestartGame() {
     }
 }
 
-void MainFrame::BeginGame(const GameSetup& setup) {
+void MainFrame::BeginGame(const GameSetup& setup, Game game) {
     setup_ = setup;
-    game_ = Game();
+    game_ = std::move(game);
     if (setup_.computer) {
         lastComputer_ = *setup_.computer;
         sidebar_->SetComputerPlayer(
@@ -185,6 +190,47 @@ void MainFrame::BeginGame(const GameSetup& setup) {
     boardPanel_->SetFlipped(setup_.computer && setup_.computer->side == Side::Red);
     OnGameChanged();
     RequestAiMoveIfDue();
+}
+
+void MainFrame::SaveGame() {
+    SaveData data;
+    data.game = game_;
+    data.computer = setup_.computer;
+    data.blackName = sidebar_->NameText(Side::Black).utf8_string();
+    data.redName = sidebar_->NameText(Side::Red).utf8_string();
+
+    const auto error = saveGameToFile(defaultSavePath(), data);
+    if (error) {
+        wxMessageBox("The game could not be saved: " + wxString::FromUTF8(*error), "Save Game",
+                     wxOK | wxICON_ERROR, this);
+    } else {
+        wxMessageBox("Game saved.", "Save Game", wxOK | wxICON_INFORMATION, this);
+    }
+}
+
+void MainFrame::LoadGame() {
+    const LoadResult loaded = loadGameFromFile(defaultSavePath());
+    if (!loaded.data) {
+        wxMessageBox(wxString::FromUTF8(loaded.error), "Load Saved Game", wxOK | wxICON_ERROR,
+                     this);
+        return;
+    }
+    if (!ConfirmAbandon()) {
+        return;
+    }
+
+    GameSetup setup;
+    setup.computer = loaded.data->computer;
+    BeginGame(setup, loaded.data->game);
+    // The computer's name field belongs to BeginGame; the other is the player's own.
+    for (const Side side : { Side::Black, Side::Red }) {
+        if (!setup_.isComputer(side)) {
+            sidebar_->SetNameText(side, wxString::FromUTF8(side == Side::Black
+                                                               ? loaded.data->blackName
+                                                               : loaded.data->redName));
+        }
+    }
+    RefreshView();
 }
 
 void MainFrame::OnGameChanged() {

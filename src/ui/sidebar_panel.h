@@ -43,6 +43,9 @@ public:
     void SetComputerPlayer(std::optional<Side> side, const wxString& label);
     // Never empty: falls back to the side's color name.
     wxString PlayerName(Side side) const;
+    // The name field as typed, possibly empty, for saving and restoring a game.
+    wxString NameText(Side side) const;
+    void SetNameText(Side side, const wxString& text);
 
     void SetNewGameHandler(std::function<void()> handler) { onNewGame_ = std::move(handler); }
     void SetRestartHandler(std::function<void()> handler) { onRestart_ = std::move(handler); }

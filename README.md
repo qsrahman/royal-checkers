@@ -30,6 +30,7 @@ See [SPECS.md](SPECS.md) for the complete requirements, [PLAN.md](PLAN.md) for t
 - C++17-capable compiler (Apple Clang or another supported compiler).
 - CMake 3.20 or later.
 - wxWidgets 3.2 or later.
+- nlohmann/json 3.12.0 for save files (header-only; pinned by hash and fetched by CMake at configure time, so the first configure needs network access).
 - GoogleTest for tests (pinned and fetched by CMake at configure time; the first configure needs network access).
 - A package manager such as Homebrew is a convenient way to install local development dependencies.
 

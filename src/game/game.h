@@ -8,6 +8,10 @@
 
 namespace checkers {
 
+// Consecutive plies without a capture or promotion after which the game is drawn (40 moves
+// per player).
+inline constexpr int kNoProgressDrawPlies = 80;
+
 enum class GameStatus { Ongoing, RedWins, BlackWins, Draw };
 
 // Why a finished game ended. A game with no pieces or no moves is a win; the other two are draws.
@@ -93,6 +97,13 @@ public:
     bool canRedo() const noexcept;
     bool undo();
     bool redo();
+
+    // For persistence: the position the game started from, every recorded turn (the applied
+    // ones followed by the redo branch), and how many of them are applied. Replaying the turns
+    // from the start with playMove rebuilds the game, including its repetition history.
+    const TurnState& initialState() const noexcept;
+    const std::vector<Move>& recordedMoves() const noexcept;
+    std::size_t appliedCount() const noexcept;
 
     // Applied turns in order, excluding the redo branch.
     std::vector<HistoryEntry> moveHistory() const;

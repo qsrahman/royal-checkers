@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1–3.3 and 4.1–4.5 complete (Phase 4 done), plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Step 5.1 (save and load).
+**Status:** Steps 1.1–3.3, 4.1–4.5 and 5.1 complete, plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Step 5.2 (settings and sound).
 
 ## Phase 1 — Project foundation
 
@@ -160,7 +160,7 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 ## Phase 5 — Persistence and supporting features
 
-### Step 5.1: Save and load
+### Step 5.1: Save and load (complete)
 - Pin `nlohmann/json` via FetchContent and document the dependency.
 - Define a versioned save schema.
 - Persist position, side to move, mode, names, AI side/difficulty, history, redo data, draw state, and status.

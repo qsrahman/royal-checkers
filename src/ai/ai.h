@@ -79,6 +79,12 @@ struct DifficultySettings {
     long nodeBudget;
 };
 
+// The side the computer plays and how hard it tries.
+struct ComputerOpponent {
+    Side side = Side::Red;
+    Difficulty difficulty = Difficulty::Medium;
+};
+
 // Easy: depth 2, material only. Medium: material, up to depth 8, 20k positions. Hard: positional
 // evaluation, up to depth 14, 200k positions. See DECISIONS.md for how these were chosen.
 DifficultySettings settingsFor(Difficulty difficulty);
