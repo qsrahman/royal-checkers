@@ -87,9 +87,8 @@ private:
     SoundPlayer sound_;
     BoardPanel* boardPanel_;
     SidebarPanel* sidebar_;
-    // A strip under the board and sidebar for short confirmations, drawn in the sidebar's palette.
+    // A strip under the board and sidebar for short confirmations, in the sidebar's page color.
     wxPanel* statusStrip_;
-    wxPanel* statusLine_;
     wxStaticText* statusLabel_;
     wxTimer statusTimer_;
     // Identifies the game position an AI request was made for. OnGameChanged advances it, so a

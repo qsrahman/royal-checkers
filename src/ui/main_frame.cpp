@@ -55,14 +55,14 @@ MainFrame::MainFrame()
     content->Add(sidebar_, wxSizerFlags().Expand());
 
     // wxStatusBar draws small, dim text on the window color and its colors cannot be changed, so
-    // the strip is a panel: a hairline on top, then the message centered in the normal text color.
+    // the strip is a panel with the message left-aligned in the normal text color.
     statusStrip_ = new wxPanel(this);
-    statusLine_ = new wxPanel(statusStrip_, wxID_ANY, wxDefaultPosition, wxSize(-1, 1));
     statusLabel_ = new wxStaticText(statusStrip_, wxID_ANY, "");
     statusLabel_->SetMinSize(wxSize(-1, statusLabel_->GetCharHeight()));
     auto* strip = new wxBoxSizer(wxVERTICAL);
-    strip->Add(statusLine_, wxSizerFlags().Expand());
-    strip->Add(statusLabel_, wxSizerFlags().CentreHorizontal().Border(wxTOP | wxBOTTOM, 6));
+    strip->AddSpacer(6);
+    strip->Add(statusLabel_, wxSizerFlags().Left().Border(wxLEFT, 12));
+    strip->AddSpacer(6);
     statusStrip_->SetSizer(strip);
     ApplyStatusColours();
     Bind(wxEVT_SYS_COLOUR_CHANGED, [this](wxSysColourChangedEvent& event) {
@@ -417,11 +417,8 @@ void MainFrame::SetStatusLabel(const wxString& text) {
 }
 
 void MainFrame::ApplyStatusColours() {
-    // The sidebar's page color and card edge, so the strip reads as part of the same window.
-    const wxColour page = wxSystemSettings::GetColour(wxSYS_COLOUR_3DFACE);
-    const bool dark = wxSystemSettings::GetAppearance().IsDark();
-    statusStrip_->SetBackgroundColour(page);
-    statusLine_->SetBackgroundColour(page.ChangeLightness(dark ? 160 : 84));
+    // The sidebar's page color, so the strip reads as part of the same window.
+    statusStrip_->SetBackgroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_3DFACE));
     statusLabel_->SetForegroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOWTEXT));
     statusStrip_->Refresh();
 }
