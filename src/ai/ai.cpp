@@ -13,10 +13,10 @@ namespace {
 
 // Weights for Evaluation::Positional, in the same units as a man's value (100). They are small
 // enough that material usually decides, and positional terms break ties between similar moves.
-constexpr int kAdvancementPerRow = 5;  // per row a man has advanced from its back rank
+constexpr int kAdvancementPerRow = 2;  // per row a man has advanced from its back rank
 constexpr int kNearCrowning = 15;      // extra for a man one step from the king row
 constexpr int kCenterBonus = 4;        // per piece on the central 4x4 squares
-constexpr int kMobilityPerMove = 3;    // per legal turn more than the opponent has
+constexpr int kMobilityPerMove = 6;    // per legal turn more than the opponent has
 
 // A value above any reachable score, used as an open alpha-beta bound.
 constexpr int kInfinity = kWinScore + 1;
