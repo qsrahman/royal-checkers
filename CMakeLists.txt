@@ -144,9 +144,11 @@ set_target_properties(royal_checkers PROPERTIES
 if(APPLE)
     install(TARGETS royal_checkers BUNDLE DESTINATION .)
     install(CODE "
+        # fixup_bundle needs an absolute path, and --prefix may be relative (for example dist).
+        file(REAL_PATH \"\${CMAKE_INSTALL_PREFIX}/RoyalCheckers.app\" royalCheckersApp)
         include(BundleUtilities)
-        fixup_bundle(\"\${CMAKE_INSTALL_PREFIX}/RoyalCheckers.app\" \"\" \"${wxWidgets_LIBRARY_DIRS};/opt/homebrew/lib\")
-        execute_process(COMMAND codesign --force --deep --sign - \"\${CMAKE_INSTALL_PREFIX}/RoyalCheckers.app\"
+        fixup_bundle(\"\${royalCheckersApp}\" \"\" \"${wxWidgets_LIBRARY_DIRS};/opt/homebrew/lib\")
+        execute_process(COMMAND codesign --force --deep --sign - \"\${royalCheckersApp}\"
                         RESULT_VARIABLE signResult)
         if(NOT signResult EQUAL 0)
             message(FATAL_ERROR \"codesign failed for the application bundle\")

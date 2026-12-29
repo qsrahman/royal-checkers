@@ -615,5 +615,46 @@ TEST(PersistenceTest, TheDefaultSaveIsInApplicationSupport) {
     }
 }
 
+// ---- Compatibility ----
+
+// tests/data/save_v1.json was written by version 1 of the format and is never regenerated. If
+// either assertion here fails, an existing player's saved game would no longer load or would be
+// rewritten differently: bump kSaveVersion and add a migration instead of editing the fixture.
+TEST(PersistenceCompatibilityTest, ALegacyVersionOneSaveStillLoadsWithEverythingIntact) {
+    const LoadResult loaded =
+        loadGameFromFile(std::filesystem::path(ROYAL_CHECKERS_TEST_DATA_DIR) / "save_v1.json");
+    ASSERT_TRUE(loaded.data.has_value()) << loaded.error;
+    const SaveData& data = *loaded.data;
+
+    ASSERT_TRUE(data.computer.has_value());
+    EXPECT_EQ(data.computer->side, Side::Black);
+    EXPECT_EQ(data.computer->difficulty, Difficulty::Hard);
+    EXPECT_EQ(data.blackName, "Computer (Hard)");
+    EXPECT_EQ(data.redName, "Ada");
+
+    const Game& game = data.game;
+    EXPECT_EQ(game.initialState().noProgressPlies, 12);
+    EXPECT_EQ(game.recordedMoves().size(), 5u);
+    EXPECT_EQ(game.appliedCount(), 4u);
+    EXPECT_TRUE(game.canRedo());  // the undone fifth turn is still there
+    EXPECT_EQ(game.status(), GameStatus::Ongoing);
+    // The first turn is a capture that crowns, so the crowning reset the no-progress counter.
+    EXPECT_TRUE(game.recordedMoves().front().promoted);
+    EXPECT_EQ(game.recordedMoves().front().captured.size(), 1u);
+    EXPECT_LE(game.turnState().noProgressPlies, 4);
+}
+
+TEST(PersistenceCompatibilityTest, ALegacyVersionOneSaveIsWrittenBackUnchanged) {
+    const std::filesystem::path path =
+        std::filesystem::path(ROYAL_CHECKERS_TEST_DATA_DIR) / "save_v1.json";
+    std::ifstream in(path, std::ios::binary);
+    const std::string original((std::istreambuf_iterator<char>(in)),
+                               std::istreambuf_iterator<char>());
+    ASSERT_FALSE(original.empty());
+    const LoadResult loaded = parseGame(original);
+    ASSERT_TRUE(loaded.data.has_value()) << loaded.error;
+    EXPECT_EQ(serializeGame(*loaded.data), original);
+}
+
 }  // namespace
 }  // namespace checkers

@@ -23,3 +23,4 @@ include(GoogleTest)
 gtest_discover_tests(royal_checkers_tests)
 
 target_compile_definitions(royal_checkers_tests PRIVATE ROYAL_CHECKERS_ASSET_DIR="${CMAKE_SOURCE_DIR}/assets")
+target_compile_definitions(royal_checkers_tests PRIVATE ROYAL_CHECKERS_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")

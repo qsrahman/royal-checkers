@@ -33,7 +33,7 @@ See [SPECS.md](SPECS.md) for the complete requirements, [PLAN.md](PLAN.md) for t
 ## Requirements
 
 - macOS development environment.
-- C++17-capable compiler (Apple Clang or another supported compiler).
+- Xcode or the Xcode Command Line Tools (`xcode-select --install`): Apple Clang, plus the macOS SDK and `codesign`/`hdiutil` used for packaging. Another C++17 compiler works for the engine, not for the macOS app.
 - CMake 3.20 or later.
 - wxWidgets 3.2 or later.
 - nlohmann/json 3.12.0 for save files (header-only; pinned by hash and fetched by CMake at configure time, so the first configure needs network access).

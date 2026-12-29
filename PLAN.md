@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1–3.3, 4.1–4.5, 5.1–5.5, and 6.1–6.2 complete (Phase 5 done), plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Step 6.3 (release validation).
+**Status:** Steps 1.1–3.3, 4.1–4.5, 5.1–5.5, and 6.1–6.3 complete (all phases done), plus a UI/UX pass pulled forward from Steps 5.4–5.5. All 14 SPECS §12 criteria are met; no remote repository or CI exists, so the CI item of 6.3 is not applicable.
 
 ## Phase 1 — Project foundation
 
@@ -212,7 +212,7 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 **Verify:** Mount the DMG, copy the app to Applications, and launch it.
 
-### Step 6.3: Release validation
+### Step 6.3: Release validation (complete)
 - Perform a clean configure/build/test.
 - Check save-file compatibility and fresh-install behavior.
 - Record build and packaging instructions in README.
