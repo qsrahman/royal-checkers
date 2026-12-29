@@ -31,21 +31,15 @@ void call(const std::function<void()>& handler) {
     }
 }
 
-wxFont withWeight(wxFont font, wxFontWeight weight) {
-    font.SetWeight(weight);
-    return font;
-}
-
 wxString defaultName(Side side) {
     return side == Side::Black ? "Player 1" : "Player 2";
 }
 
+// `from` moved `amount` of the way towards `to`.
 wxColour blend(const wxColour& from, const wxColour& to, double amount) {
-    const auto mix = [amount](unsigned char a, unsigned char b) {
-        return static_cast<unsigned char>(a + (b - a) * amount + 0.5);
-    };
-    return wxColour(mix(from.Red(), to.Red()), mix(from.Green(), to.Green()),
-                    mix(from.Blue(), to.Blue()));
+    return wxColour(wxColour::AlphaBlend(to.Red(), from.Red(), amount),
+                    wxColour::AlphaBlend(to.Green(), from.Green(), amount),
+                    wxColour::AlphaBlend(to.Blue(), from.Blue(), amount));
 }
 
 bool isDark() {
@@ -200,9 +194,7 @@ SidebarPanel::SidebarPanel(wxWindow* parent) : wxPanel(parent, wxID_ANY) {
     statusCard_ = new CardPanel(this);
     statusPiece_ = new PieceSwatch(statusCard_, Side::Black, kStatusPieceSize);
     status_ = new wxStaticText(statusCard_, wxID_ANY, "");
-    wxFont statusFont = withWeight(status_->GetFont(), wxFONTWEIGHT_BOLD);
-    statusFont.MakeLarger();
-    status_->SetFont(statusFont);
+    status_->SetFont(status_->GetFont().Bold().Larger());
     auto* statusBox = new wxBoxSizer(wxHORIZONTAL);
     statusBox->Add(statusPiece_,
                    wxSizerFlags().CenterVertical().Border(wxLEFT | wxTOP | wxBOTTOM, kCardPad + 2));
@@ -211,7 +203,7 @@ SidebarPanel::SidebarPanel(wxWindow* parent) : wxPanel(parent, wxID_ANY) {
     root->Add(statusCard_, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT | wxTOP, kPad));
 
     auto* historyLabel = new wxStaticText(this, wxID_ANY, "MOVE HISTORY");
-    historyLabel->SetFont(withWeight(historyLabel->GetFont().Smaller(), wxFONTWEIGHT_BOLD));
+    historyLabel->SetFont(historyLabel->GetFont().Smaller().Bold());
     historyLabel->SetForegroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT));
     root->Add(historyLabel, wxSizerFlags().Border(wxLEFT | wxRIGHT | wxTOP, kPad));
 
@@ -263,7 +255,7 @@ SidebarPanel::PlayerRow SidebarPanel::BuildPlayerCard(Side side) {
     row.name = new wxTextCtrl(row.card, wxID_ANY, defaultName(side));
     row.name->SetMaxLength(kMaxNameLength);
     row.toMove = new wxStaticText(row.card, wxID_ANY, kToMoveText);
-    row.toMove->SetFont(withWeight(row.toMove->GetFont().Smaller(), wxFONTWEIGHT_BOLD));
+    row.toMove->SetFont(row.toMove->GetFont().Smaller().Bold());
     row.toMove->Hide();
     // The strip shows the opponent's pieces that this side has taken.
     row.captured = new CapturedStrip(row.card, side == Side::Black ? Side::Red : Side::Black);

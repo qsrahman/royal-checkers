@@ -20,9 +20,7 @@ wxSizer* makeTable(wxWindow* parent, int columns, const std::vector<std::vector<
         for (std::size_t column = 0; column < rows[row].size(); ++column) {
             auto* cell = new wxStaticText(parent, wxID_ANY, rows[row][column]);
             if (row == 0 || column == 0) {
-                wxFont font = cell->GetFont();
-                font.SetWeight(wxFONTWEIGHT_BOLD);
-                cell->SetFont(font);
+                cell->SetFont(cell->GetFont().Bold());
             }
             grid->Add(cell, wxSizerFlags().Align(column == 0 ? wxALIGN_LEFT : wxALIGN_RIGHT));
         }

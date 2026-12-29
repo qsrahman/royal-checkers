@@ -52,7 +52,6 @@ private:
     };
 
     void OnPaint(wxPaintEvent& event);
-    void OnSize(wxSizeEvent& event);
     void OnLeftDown(wxMouseEvent& event);
     // Keyboard play: arrows move a focus cursor across the squares, Space or Return clicks the
     // square under it (the same path as the mouse), Escape cancels.

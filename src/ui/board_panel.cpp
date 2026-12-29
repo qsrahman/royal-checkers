@@ -201,11 +201,12 @@ void drawPieces(wxGraphicsContext& gc, const BoardLayout& layout, const Board& b
 
 }  // namespace
 
-BoardPanel::BoardPanel(wxWindow* parent) : wxPanel(parent, wxID_ANY), slideTimer_(this) {
+BoardPanel::BoardPanel(wxWindow* parent)
+    : wxPanel(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxFULL_REPAINT_ON_RESIZE),
+      slideTimer_(this) {
     SetBackgroundStyle(wxBG_STYLE_PAINT);
     SetMinSize(wxSize(320, 320));
     Bind(wxEVT_PAINT, &BoardPanel::OnPaint, this);
-    Bind(wxEVT_SIZE, &BoardPanel::OnSize, this);
     Bind(wxEVT_LEFT_DOWN, &BoardPanel::OnLeftDown, this);
     Bind(wxEVT_KEY_DOWN, &BoardPanel::OnKeyDown, this);
     // The focus ring appears and disappears with focus.
@@ -442,11 +443,6 @@ void BoardPanel::OnKeyDown(wxKeyEvent& event) {
             event.Skip();
             break;
     }
-}
-
-void BoardPanel::OnSize(wxSizeEvent& event) {
-    Refresh();
-    event.Skip();
 }
 
 }  // namespace checkers
