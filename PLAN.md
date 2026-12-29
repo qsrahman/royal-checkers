@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1–3.3 complete, plus a UI/UX pass pulled forward from Steps 5.4–5.5 (menus and shortcuts, game-over reason, last-move highlight, square numbers, slide animation, sidebar polish). Next: Step 4.1 (AI search baseline).
+**Status:** Steps 1.1–3.3 and 4.1 complete, plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Step 4.2 (alpha-beta, move ordering, positional evaluation).
 
 ## Phase 1 — Project foundation
 
@@ -113,7 +113,7 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 ## Phase 4 — AI opponent
 
-### Step 4.1: AI search baseline
+### Step 4.1: AI search baseline (complete)
 - Implement minimax over complete legal turns.
 - Add terminal-state scoring and a basic material evaluator.
 - Search on a copied position, never the live game state.

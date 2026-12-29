@@ -37,6 +37,13 @@ target_include_directories(royal_checkers_game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR
 target_compile_features(royal_checkers_game PUBLIC cxx_std_17)
 target_compile_options(royal_checkers_game PRIVATE ${ROYAL_CHECKERS_WARNING_OPTIONS})
 
+add_library(royal_checkers_ai STATIC
+    src/ai/ai.cpp
+)
+
+target_link_libraries(royal_checkers_ai PUBLIC royal_checkers_game)
+target_compile_options(royal_checkers_ai PRIVATE ${ROYAL_CHECKERS_WARNING_OPTIONS})
+
 add_library(royal_checkers_ui_logic STATIC
     src/ui/game_text.cpp
     src/ui/move_selector.cpp
