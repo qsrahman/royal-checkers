@@ -1,0 +1,70 @@
+#include "game/board.h"
+
+#include <cassert>
+
+namespace checkers {
+
+namespace {
+
+constexpr int kStartingRows = 3;
+
+constexpr std::size_t indexOf(Square square) noexcept {
+    return static_cast<std::size_t>(square.row * kBoardSize + square.col);
+}
+
+}  // namespace
+
+Board Board::startingPosition() {
+    Board board;
+    for (int row = 0; row < kBoardSize; ++row) {
+        for (int col = 0; col < kBoardSize; ++col) {
+            const Square square{ row, col };
+            if (!isPlayableSquare(square)) {
+                continue;
+            }
+            if (row < kStartingRows) {
+                board.setPiece(square, Piece{ Side::Black, PieceType::Man });
+            } else if (row >= kBoardSize - kStartingRows) {
+                board.setPiece(square, Piece{ Side::Red, PieceType::Man });
+            }
+        }
+    }
+    return board;
+}
+
+std::optional<Piece> Board::pieceAt(Square square) const noexcept {
+    if (!isOnBoard(square)) {
+        return std::nullopt;
+    }
+    return squares_[indexOf(square)];
+}
+
+void Board::setPiece(Square square, Piece piece) {
+    assert(isPlayableSquare(square));
+    squares_[indexOf(square)] = piece;
+}
+
+void Board::clearSquare(Square square) {
+    assert(isOnBoard(square));
+    squares_[indexOf(square)].reset();
+}
+
+int Board::countPieces(Side side) const noexcept {
+    int count = 0;
+    for (const auto& square : squares_) {
+        if (square.has_value() && square->side == side) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+bool Board::operator==(const Board& other) const noexcept {
+    return squares_ == other.squares_;
+}
+
+bool Board::operator!=(const Board& other) const noexcept {
+    return !(*this == other);
+}
+
+}  // namespace checkers

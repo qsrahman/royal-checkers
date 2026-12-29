@@ -1,8 +1,8 @@
 add_executable(royal_checkers_tests
-    smoke_tests.cpp
+    board_tests.cpp
 )
 
-target_link_libraries(royal_checkers_tests PRIVATE GTest::gtest_main)
+target_link_libraries(royal_checkers_tests PRIVATE royal_checkers_game GTest::gtest_main)
 target_compile_features(royal_checkers_tests PRIVATE cxx_std_17)
 target_compile_options(royal_checkers_tests PRIVATE ${ROYAL_CHECKERS_WARNING_OPTIONS})
 

@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1 and 1.2 complete. Next: Step 2.1 (board and pieces).
+**Status:** Steps 1.1–2.1 complete. Next: Step 2.2 (ordinary legal moves).
 
 ## Phase 1 — Project foundation
 
@@ -29,7 +29,7 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 ## Phase 2 — Game engine
 
-### Step 2.1: Board and pieces
+### Step 2.1: Board and pieces (complete)
 - Define sides, piece types, squares, and board state.
 - Initialize the standard 8×8 starting position.
 - Define a consistent coordinate convention and playable-square check.

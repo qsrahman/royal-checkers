@@ -27,6 +27,14 @@ endif()
 find_package(wxWidgets 3.2 REQUIRED COMPONENTS core base)
 include(${wxWidgets_USE_FILE})
 
+add_library(royal_checkers_game STATIC
+    src/game/board.cpp
+)
+
+target_include_directories(royal_checkers_game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_features(royal_checkers_game PUBLIC cxx_std_17)
+target_compile_options(royal_checkers_game PRIVATE ${ROYAL_CHECKERS_WARNING_OPTIONS})
+
 add_executable(royal_checkers
     MACOSX_BUNDLE
     src/main.cpp
