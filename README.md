@@ -4,11 +4,17 @@ A classic American/English Checkers desktop game for macOS, built with C++17 and
 
 ## Status
 
-Early development. Steps 1.1–3.3 and 4.1–4.5 are complete: the project builds, launches from a copied `.app` bundle, and has a headless test suite covering the board model, standard starting position, ordinary diagonal moves with crowning, mandatory captures, complete multi-jump turns including promotion ending a capture sequence, turn progression, wins by no pieces or no legal move, draws by threefold repetition or the 40-move no-progress rule, and complete-turn undo/redo with move history. The main window renders the board and accepts moves for both sides with legal-move highlighting, mandatory captures, and multi-jump continuation. Complete local two-player games and games against the computer (choose side and difficulty in New Game; Undo/Redo take back the human turn and the computer's reply together) are playable with editable player names, turn status, captured counts, a two-column move history, Undo/Redo, New Game, and Restart, plus a Game menu with keyboard shortcuts, last-move highlighting, optional square numbers, move animation, and a game-over dialog that states the reason. Alpha-beta search with iterative deepening and Easy/Medium/Hard levels runs on a background thread, and you can play against it at three difficulty levels. Persistence, settings, and statistics are not implemented yet. See [PLAN.md](PLAN.md) for progress and [DECISIONS.md](DECISIONS.md) for recorded decisions.
+Early development. Steps 1.1–5.5 are complete: Royal Checkers is playable and feature-complete except for release packaging (Phase 6: a self-contained `.app`, icon, and `.dmg`). It plays standard American/English Checkers for two people or against the computer at Easy, Medium, and Hard, with undo/redo, move history, save and load of one game, statistics, and sound settings, and a headless test suite (`ctest`) covering the rules, AI, and persistence. The board can be played with the mouse or the keyboard (see Controls). See [PLAN.md](PLAN.md) for progress and [DECISIONS.md](DECISIONS.md) for recorded decisions.
+
+## Controls
+
+- Mouse: click a piece, then a highlighted square. A multi-jump must be finished.
+- Keyboard: Tab to the board, arrow keys move the focus cursor, Space or Return selects a piece and then its destination, Escape puts a chosen piece back.
+- Menus: Game > New Game (Cmd+N), Restart (Cmd+R), Save Game (Cmd+S), Load Saved Game (Cmd+O), Undo (Cmd+Z), Redo (Cmd+Shift+Z), Statistics (Cmd+I), Settings (Cmd+,); View > Show Square Numbers.
 
 ## Features
 
-Planned first-release features:
+First-release features:
 
 - Local two-player games.
 - Human versus computer with Easy, Medium, and Hard difficulty.

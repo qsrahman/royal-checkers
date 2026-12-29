@@ -114,6 +114,20 @@ void drawLastMove(wxGraphicsContext& gc, const BoardLayout& layout,
     }
 }
 
+// The keyboard cursor: a dark line with a light one inside it, so it shows on every square and
+// does not rely on color.
+void drawFocusCursor(wxGraphicsContext& gc, const BoardLayout& layout, Square square) {
+    constexpr double size = BoardLayout::kSquareSize;
+    double x = 0.0;
+    double y = 0.0;
+    layout.squareOrigin(square, x, y);
+    gc.SetBrush(*wxTRANSPARENT_BRUSH);
+    gc.SetPen(strokePen(gc, wxColour(0, 0, 0, 230), 5.0));
+    gc.DrawRoundedRectangle(x + 4, y + 4, size - 8, size - 8, 4);
+    gc.SetPen(strokePen(gc, wxColour(255, 255, 255, 240), 2.5));
+    gc.DrawRoundedRectangle(x + 4, y + 4, size - 8, size - 8, 4);
+}
+
 void drawSquareNumbers(wxGraphicsContext& gc, const BoardLayout& layout) {
     gc.SetFont(wxFont(wxFontInfo(9).Family(wxFONTFAMILY_SWISS)), kSquareNumber);
     for (int row = 0; row < kBoardSize; ++row) {
@@ -216,6 +230,12 @@ void drawPiece(wxGraphicsContext& gc, double cx, double cy, const Piece& piece) 
     gc.SetPen(strokePen(gc, wxColour(0, 0, 0, 60), 1.2));
     gc.DrawEllipse(cx - 12, cy - 12, 24, 24);
 
+    // The rim differs by shape as well as color: a dotted ring for Red, a solid one for Black.
+    gc.SetPen(gc.CreatePen(wxGraphicsPenInfo(wxColour(255, 255, 255, red ? 150 : 90))
+                               .Width(red ? 2.0 : 1.2)
+                               .Style(red ? wxPENSTYLE_DOT : wxPENSTYLE_SOLID)));
+    gc.DrawEllipse(cx - 23, cy - 23, 46, 46);
+
     if (piece.type == PieceType::King) {
         drawCrown(gc, cx, cy);
     }
@@ -246,6 +266,16 @@ BoardPanel::BoardPanel(wxWindow* parent) : wxPanel(parent, wxID_ANY), slideTimer
     Bind(wxEVT_PAINT, &BoardPanel::OnPaint, this);
     Bind(wxEVT_SIZE, &BoardPanel::OnSize, this);
     Bind(wxEVT_LEFT_DOWN, &BoardPanel::OnLeftDown, this);
+    Bind(wxEVT_KEY_DOWN, &BoardPanel::OnKeyDown, this);
+    // The focus ring appears and disappears with focus.
+    Bind(wxEVT_SET_FOCUS, [this](wxFocusEvent& event) {
+        Refresh();
+        event.Skip();
+    });
+    Bind(wxEVT_KILL_FOCUS, [this](wxFocusEvent& event) {
+        Refresh();
+        event.Skip();
+    });
     Bind(wxEVT_MOTION, &BoardPanel::OnMotion, this);
     Bind(wxEVT_LEAVE_WINDOW, &BoardPanel::OnLeaveWindow, this);
     Bind(wxEVT_TIMER, &BoardPanel::OnTimer, this);
@@ -342,12 +372,18 @@ void BoardPanel::OnLeaveWindow(wxMouseEvent& event) {
     event.Skip();
 }
 
+void BoardPanel::SetCancelHandler(std::function<void()> handler) {
+    onCancel_ = std::move(handler);
+}
+
 void BoardPanel::SetSquareClickHandler(std::function<void(Square)> handler) {
     onSquareClicked_ = std::move(handler);
 }
 
 void BoardPanel::SetFlipped(bool flipped) {
     flipped_ = flipped;
+    // Start the keyboard cursor in the player's own half, on the same screen square either way.
+    cursor_ = flipped ? Square{ 2, 7 } : Square{ 5, 0 };
     Refresh();
 }
 
@@ -373,6 +409,9 @@ void BoardPanel::OnPaint(wxPaintEvent&) {
         drawSquareNumbers(*gc, layout);
     }
     drawLastMove(*gc, layout, highlights_.lastMove);
+    if (HasFocus()) {
+        drawFocusCursor(*gc, layout, cursor_);
+    }
 
     if (!slide_.has_value()) {
         drawHighlights(*gc, layout, highlights_);
@@ -416,7 +455,48 @@ void BoardPanel::OnLeftDown(wxMouseEvent& event) {
     const BoardLayout layout(size.GetWidth(), size.GetHeight(), flipped_);
     const auto square = layout.squareAt(event.GetX(), event.GetY());
     if (square.has_value()) {
+        cursor_ = *square;  // Keyboard play carries on from where the mouse last acted.
         onSquareClicked_(*square);
+    }
+}
+
+void BoardPanel::OnKeyDown(wxKeyEvent& event) {
+    if (event.HasAnyModifiers()) {
+        event.Skip();  // Menu shortcuts such as Cmd+Z.
+        return;
+    }
+    const auto step = [&](CursorDirection direction) {
+        cursor_ = moveCursor(cursor_, direction, flipped_);
+        Refresh();
+    };
+    switch (event.GetKeyCode()) {
+        case WXK_UP:
+            step(CursorDirection::Up);
+            break;
+        case WXK_DOWN:
+            step(CursorDirection::Down);
+            break;
+        case WXK_LEFT:
+            step(CursorDirection::Left);
+            break;
+        case WXK_RIGHT:
+            step(CursorDirection::Right);
+            break;
+        case WXK_SPACE:
+        case WXK_RETURN:
+        case WXK_NUMPAD_ENTER:
+            if (onSquareClicked_) {
+                onSquareClicked_(cursor_);
+            }
+            break;
+        case WXK_ESCAPE:
+            if (onCancel_) {
+                onCancel_();
+            }
+            break;
+        default:
+            event.Skip();
+            break;
     }
 }
 

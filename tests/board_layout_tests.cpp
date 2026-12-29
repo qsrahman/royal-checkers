@@ -77,5 +77,59 @@ TEST(BoardLayoutTest, SquareAtRejectsFrameAndOutsidePixels) {
     EXPECT_TRUE(layout.squareAt(24.0 + 511.9, 24.0 + 511.9).has_value());
 }
 
+TEST(MoveCursorTest, StepsOneSquareInEachDirection) {
+    const Square middle{ 3, 4 };
+    EXPECT_EQ(moveCursor(middle, CursorDirection::Up, false), (Square{ 2, 4 }));
+    EXPECT_EQ(moveCursor(middle, CursorDirection::Down, false), (Square{ 4, 4 }));
+    EXPECT_EQ(moveCursor(middle, CursorDirection::Left, false), (Square{ 3, 3 }));
+    EXPECT_EQ(moveCursor(middle, CursorDirection::Right, false), (Square{ 3, 5 }));
+}
+
+TEST(MoveCursorTest, StaysOnTheBoardAtEveryEdge) {
+    for (const bool flipped : { false, true }) {
+        for (int i = 0; i < kBoardSize; ++i) {
+            for (const CursorDirection direction :
+                 { CursorDirection::Up, CursorDirection::Down, CursorDirection::Left,
+                   CursorDirection::Right }) {
+                for (const Square start :
+                     { Square{ 0, i }, Square{ 7, i }, Square{ i, 0 }, Square{ i, 7 } }) {
+                    const Square next = moveCursor(start, direction, flipped);
+                    EXPECT_TRUE(isOnBoard(next));
+                }
+            }
+        }
+    }
+    EXPECT_EQ(moveCursor(Square{ 0, 0 }, CursorDirection::Up, false), (Square{ 0, 0 }));
+    EXPECT_EQ(moveCursor(Square{ 7, 7 }, CursorDirection::Right, false), (Square{ 7, 7 }));
+    EXPECT_EQ(moveCursor(Square{ 7, 7 }, CursorDirection::Up, true), (Square{ 7, 7 }));
+}
+
+// What matters is what the player sees: an arrow key moves the cursor that way on screen,
+// whichever side of the board is at the bottom.
+TEST(MoveCursorTest, MovesTheWayTheArrowPointsOnScreen) {
+    for (const bool flipped : { false, true }) {
+        const BoardLayout layout(560, 560, flipped);
+        const Square start{ 3, 3 };
+        double x = 0.0;
+        double y = 0.0;
+        layout.squareOrigin(start, x, y);
+
+        double nx = 0.0;
+        double ny = 0.0;
+        layout.squareOrigin(moveCursor(start, CursorDirection::Up, flipped), nx, ny);
+        EXPECT_LT(ny, y);
+        EXPECT_EQ(nx, x);
+        layout.squareOrigin(moveCursor(start, CursorDirection::Down, flipped), nx, ny);
+        EXPECT_GT(ny, y);
+        EXPECT_EQ(nx, x);
+        layout.squareOrigin(moveCursor(start, CursorDirection::Left, flipped), nx, ny);
+        EXPECT_LT(nx, x);
+        EXPECT_EQ(ny, y);
+        layout.squareOrigin(moveCursor(start, CursorDirection::Right, flipped), nx, ny);
+        EXPECT_GT(nx, x);
+        EXPECT_EQ(ny, y);
+    }
+}
+
 }  // namespace
 }  // namespace checkers

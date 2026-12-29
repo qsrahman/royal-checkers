@@ -17,6 +17,8 @@ class BoardPanel : public wxPanel {
 public:
     explicit BoardPanel(wxWindow* parent);
 
+    bool AcceptsFocus() const override { return true; }
+
     // Shows `board` with `highlights` emphasized.
     void SetView(const Board& board, const BoardHighlights& highlights);
     void SetFlipped(bool flipped);
@@ -25,6 +27,8 @@ public:
     void SetSquareClickHandler(std::function<void(Square)> handler);
     // Asked for the square under the pointer; true gives it a hand cursor.
     void SetClickableQuery(std::function<bool(Square)> query);
+    // Called when Escape is pressed on the board.
+    void SetCancelHandler(std::function<void()> handler);
 
     // Slides the piece standing on path[0] of `start` through the rest of `path`, hiding each
     // piece it jumps. The view then returns to the board given to SetView. `onDone` runs when
@@ -49,6 +53,9 @@ private:
     void OnPaint(wxPaintEvent& event);
     void OnSize(wxSizeEvent& event);
     void OnLeftDown(wxMouseEvent& event);
+    // Keyboard play: arrows move a focus cursor across the squares, Space or Return clicks the
+    // square under it (the same path as the mouse), Escape cancels.
+    void OnKeyDown(wxKeyEvent& event);
     void OnMotion(wxMouseEvent& event);
     void OnLeaveWindow(wxMouseEvent& event);
     void OnTimer(wxTimerEvent& event);
@@ -61,6 +68,9 @@ private:
     bool flipped_ = false;
     bool showSquareNumbers_ = false;
     bool handCursor_ = false;
+    // Where Space or Return acts; drawn only while the board has keyboard focus.
+    Square cursor_{ 5, 0 };
+    std::function<void()> onCancel_;
     std::function<void(Square)> onSquareClicked_;
     std::function<bool(Square)> isClickable_;
 

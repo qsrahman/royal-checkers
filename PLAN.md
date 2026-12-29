@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1–3.3, 4.1–4.5 and 5.1–5.4 complete, plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Step 5.5 (visual polish and accessibility).
+**Status:** Steps 1.1–3.3, 4.1–4.5 and 5.1–5.5 complete (Phase 5 done), plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Phase 6 (Step 6.1).
 
 ## Phase 1 — Project foundation
 
@@ -191,7 +191,7 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 **Verify:** Walk through every menu action, game-end state, and error scenario manually.
 
-### Step 5.5: Visual polish and accessibility
+### Step 5.5: Visual polish and accessibility (complete)
 - Improve board/piece visuals and add subtle animations.
 - Review resizing, keyboard navigation, and visual distinction beyond color alone.
 

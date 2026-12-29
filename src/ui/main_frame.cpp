@@ -45,6 +45,13 @@ MainFrame::MainFrame()
     boardPanel_->SetClickableQuery([this](Square square) {
         return !setup_.isComputerTurn(game_) && selector_.isActionable(game_, square);
     });
+    // Escape puts a chosen piece back; a multi-jump under way cannot be abandoned.
+    boardPanel_->SetCancelHandler([this] {
+        if (!selector_.isMidJump()) {
+            selector_.reset();
+            RefreshView();
+        }
+    });
     sidebar_->SetUndoHandler([this] { OnUndo(); });
     sidebar_->SetRedoHandler([this] { OnRedo(); });
     sidebar_->SetNewGameHandler([this] { StartNewGame(); });
@@ -74,6 +81,7 @@ MainFrame::MainFrame()
     first.computer = ComputerOpponent{ Side::Red, Difficulty::Medium };
     BeginGame(first);
     Centre();
+    boardPanel_->SetFocus();  // So the board can be played from the keyboard right away.
 
     if (statisticsDamaged) {
         const auto kept = setAsideDamagedFile(statisticsPath);

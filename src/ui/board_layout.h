@@ -8,6 +8,35 @@
 
 namespace checkers {
 
+enum class CursorDirection { Up, Down, Left, Right };
+
+// The square one step from `cursor` in a direction as seen on screen, staying on the board. The
+// view is mirrored when the board is flipped, so "up" is toward Red's side only when it is not.
+inline Square moveCursor(Square cursor, CursorDirection direction, bool flipped) noexcept {
+    int rowStep = 0;
+    int colStep = 0;
+    switch (direction) {
+        case CursorDirection::Up:
+            rowStep = -1;
+            break;
+        case CursorDirection::Down:
+            rowStep = 1;
+            break;
+        case CursorDirection::Left:
+            colStep = -1;
+            break;
+        case CursorDirection::Right:
+            colStep = 1;
+            break;
+    }
+    if (flipped) {
+        rowStep = -rowStep;
+        colStep = -colStep;
+    }
+    return Square{ std::clamp(cursor.row + rowStep, 0, kBoardSize - 1),
+                   std::clamp(cursor.col + colStep, 0, kBoardSize - 1) };
+}
+
 // Maps the board between "view units" (the fixed 560x560 coordinate space the board is drawn
 // in) and window pixels. The view is centered in the window and scaled uniformly, so squares
 // stay square at every window size. Wx-free so it can be unit tested.
