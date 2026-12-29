@@ -64,6 +64,17 @@ FileText readSmallFile(const std::filesystem::path& path, std::size_t maxBytes) 
     return result;
 }
 
+std::optional<std::filesystem::path> setAsideDamagedFile(const std::filesystem::path& path) {
+    std::filesystem::path aside = path;
+    aside += ".damaged";
+    std::error_code error;
+    std::filesystem::rename(path, aside, error);
+    if (error) {
+        return std::nullopt;
+    }
+    return aside;
+}
+
 std::filesystem::path userDataFile(const char* fileName) {
     const char* home = std::getenv("HOME");
     if (home == nullptr || *home == '\0') {

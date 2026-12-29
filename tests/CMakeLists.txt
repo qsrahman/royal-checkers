@@ -12,6 +12,7 @@ add_executable(royal_checkers_tests
     settings_tests.cpp
     slide_timing_tests.cpp
     sound_tests.cpp
+    statistics_tests.cpp
 )
 
 target_link_libraries(royal_checkers_tests PRIVATE royal_checkers_storage royal_checkers_ui_logic GTest::gtest_main)

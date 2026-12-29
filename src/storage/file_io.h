@@ -24,6 +24,11 @@ struct FileText {
 // Reads a regular file of at most `maxBytes`. A missing file is reported as such, not as an error.
 FileText readSmallFile(const std::filesystem::path& path, std::size_t maxBytes);
 
+// Renames a file we could not use to `path` + ".damaged", replacing an earlier one, so that it is
+// kept for the user instead of being overwritten. Returns the new path, or nothing if the rename
+// failed.
+std::optional<std::filesystem::path> setAsideDamagedFile(const std::filesystem::path& path);
+
 // ~/Library/Application Support/Royal Checkers/<fileName>; empty if the home directory is unknown.
 std::filesystem::path userDataFile(const char* fileName);
 

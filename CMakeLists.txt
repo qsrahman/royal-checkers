@@ -66,6 +66,7 @@ add_library(royal_checkers_storage STATIC
     src/storage/file_io.cpp
     src/storage/persistence.cpp
     src/storage/settings.cpp
+    src/storage/statistics.cpp
 )
 
 target_link_libraries(royal_checkers_storage PUBLIC royal_checkers_ai nlohmann_json::nlohmann_json)
@@ -101,6 +102,7 @@ add_executable(royal_checkers
     src/ui/settings_dialog.cpp
     src/ui/sidebar_panel.cpp
     src/ui/sound_player.mm
+    src/ui/statistics_dialog.cpp
     ${ROYAL_CHECKERS_SOUNDS}
 )
 

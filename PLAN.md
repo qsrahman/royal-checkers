@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1–3.3, 4.1–4.5, 5.1 and 5.2 complete, plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Step 5.3 (statistics).
+**Status:** Steps 1.1–3.3, 4.1–4.5 and 5.1–5.3 complete, plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Step 5.4 (menus, dialogs, and game-over presentation).
 
 ## Phase 1 — Project foundation
 
@@ -177,7 +177,7 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 **Verify:** Sound can be disabled and volume changes take effect without affecting gameplay; every asset's source and license is recorded.
 
-### Step 5.3: Statistics
+### Step 5.3: Statistics (complete)
 - Track vs-AI games, wins, losses, and draws by difficulty from the human perspective; local games, Red wins, Black wins, and draws; and overall totals.
 - Record a finished game exactly once; do not record restarts of unfinished games.
 - Persist and validate statistics JSON.

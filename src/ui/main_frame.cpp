@@ -1,14 +1,22 @@
 #include "ui/main_frame.h"
 
+#include "storage/file_io.h"
 #include "ui/game_text.h"
 #include "ui/new_game_dialog.h"
 #include "ui/settings_dialog.h"
+#include "ui/statistics_dialog.h"
 
 namespace checkers {
 
 namespace {
 
-enum MenuId { kRestartId = wxID_HIGHEST + 1, kSaveId, kLoadId, kShowSquareNumbersId };
+enum MenuId {
+    kRestartId = wxID_HIGHEST + 1,
+    kSaveId,
+    kLoadId,
+    kStatisticsId,
+    kShowSquareNumbersId
+};
 
 // What the worker thread hands to the UI thread.
 struct AiReply {
@@ -55,11 +63,28 @@ MainFrame::MainFrame()
     // changes a setting, so nothing is lost silently.
     settings_ = loadSettingsFromFile(defaultSettingsPath()).settings;
 
+    // A damaged statistics file is set aside, not overwritten by the next game, and the user is told.
+    const std::filesystem::path statisticsPath = defaultStatisticsPath();
+    const StatisticsResult loadedStatistics = loadStatisticsFromFile(statisticsPath);
+    statistics_ = loadedStatistics.statistics;
+    const bool statisticsDamaged = !loadedStatistics.error.empty();
+
     // The first game: the human plays Black against a Medium computer.
     GameSetup first;
     first.computer = ComputerOpponent{ Side::Red, Difficulty::Medium };
     BeginGame(first);
     Centre();
+
+    if (statisticsDamaged) {
+        const auto kept = setAsideDamagedFile(statisticsPath);
+        wxMessageBox(
+            "The statistics file could not be read (" + wxString::FromUTF8(loadedStatistics.error) +
+                "), so counting starts again from zero." +
+                (kept ? "\n\nThe old file was kept as " + wxString::FromUTF8(kept->string()) + "."
+                      : wxString(
+                            "\n\nThe old file could not be moved aside and will be overwritten.")),
+            "Statistics", wxOK | wxICON_WARNING, this);
+    }
 }
 
 MainFrame::~MainFrame() {
@@ -77,6 +102,7 @@ void MainFrame::BuildMenuBar() {
     game->Append(wxID_UNDO, "&Undo\tCtrl+Z");
     game->Append(wxID_REDO, "&Redo\tCtrl+Shift+Z");
     game->AppendSeparator();
+    game->Append(kStatisticsId, "S&tatistics...\tCtrl+I");
     game->Append(wxID_PREFERENCES, "&Settings...\tCtrl+,");
     game->AppendSeparator();
     game->Append(wxID_EXIT);
@@ -95,6 +121,7 @@ void MainFrame::BuildMenuBar() {
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { LoadGame(); }, kLoadId);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { OnUndo(); }, wxID_UNDO);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { OnRedo(); }, wxID_REDO);
+    Bind(wxEVT_MENU, [this](wxCommandEvent&) { ShowStatistics(); }, kStatisticsId);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { ShowSettings(); }, wxID_PREFERENCES);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { Close(); }, wxID_EXIT);
     Bind(
@@ -130,6 +157,7 @@ void MainFrame::OnSquareClicked(Square square) {
     }
     game_.playMove(selector_.completedMove());
     PlayTurnSound(*game_.lastMove());
+    RecordResultIfFinished();
     OnGameChanged();
     if (pieceSquare.has_value()) {
         boardPanel_->StartSlide(shownBefore, { *pieceSquare, square }, [this] { OnMoveShown(); });
@@ -187,6 +215,8 @@ void MainFrame::RestartGame() {
 void MainFrame::BeginGame(const GameSetup& setup, Game game) {
     setup_ = setup;
     game_ = std::move(game);
+    // A loaded game that is already over was counted when it ended.
+    resultRecorder_.startGame(game_.status() != GameStatus::Ongoing);
     if (setup_.computer) {
         lastComputer_ = *setup_.computer;
         sidebar_->SetComputerPlayer(
@@ -278,6 +308,7 @@ void MainFrame::OnAiResult(wxThreadEvent& event) {
 
     const auto& move = *reply.result.bestMove;
     PlayTurnSound(move);
+    RecordResultIfFinished();
     std::vector<Square> path{ move.from };
     path.insert(path.end(), move.landings.begin(), move.landings.end());
     boardPanel_->StartSlide(before, path, [this] { OnMoveShown(); });
@@ -295,6 +326,23 @@ void MainFrame::OnMoveShown() {
 
 void MainFrame::PlayTurnSound(const checkers::Move& move) {
     sound_.Play(cueFor(move, game_.status()), settings_);
+}
+
+void MainFrame::RecordResultIfFinished() {
+    if (!resultRecorder_.shouldRecord(game_)) {
+        return;
+    }
+    recordResult(statistics_, setup_.computer, game_.status());
+    if (const auto error = saveStatisticsToFile(defaultStatisticsPath(), statistics_)) {
+        wxMessageBox(
+            "The result could not be saved to the statistics: " + wxString::FromUTF8(*error),
+            "Statistics", wxOK | wxICON_WARNING, this);
+    }
+}
+
+void MainFrame::ShowStatistics() {
+    StatisticsDialog dialog(this, statistics_);
+    dialog.ShowModal();
 }
 
 void MainFrame::ShowSettings() {

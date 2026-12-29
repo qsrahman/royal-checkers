@@ -20,6 +20,28 @@ struct GameSetup {
     }
 };
 
+// Decides when a finished game is counted in the statistics: once per game, the first time it is
+// seen finished. Undoing out of a finished game and finishing it again does not count it again, and
+// neither does reopening a result. A game that is loaded already finished was counted when it
+// first ended.
+class ResultRecorder {
+public:
+    // Call when a game starts or is loaded. `alreadyFinished` is true for a loaded finished game.
+    void startGame(bool alreadyFinished) noexcept { counted_ = alreadyFinished; }
+
+    // True exactly once per game: when `game` is finished and has not been counted yet.
+    bool shouldRecord(const Game& game) noexcept {
+        if (counted_ || game.status() == GameStatus::Ongoing) {
+            return false;
+        }
+        counted_ = true;
+        return true;
+    }
+
+private:
+    bool counted_ = false;
+};
+
 // Undo and redo for a game. Against the computer one step covers the human's turn together
 // with the computer's reply, so the human is always back on the move afterwards. Without a
 // computer each step is one turn.

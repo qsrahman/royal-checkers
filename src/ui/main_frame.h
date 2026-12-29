@@ -9,6 +9,7 @@
 #include "game/game.h"
 #include "storage/persistence.h"
 #include "storage/settings.h"
+#include "storage/statistics.h"
 #include "ui/board_panel.h"
 #include "ui/game_setup.h"
 #include "ui/move_selector.h"
@@ -50,6 +51,9 @@ private:
     // Runs on the UI thread with the worker's result.
     void OnAiResult(wxThreadEvent& event);
     void ShowSettings();
+    void ShowStatistics();
+    // Counts the game in the statistics the first time it is seen finished, and saves them.
+    void RecordResultIfFinished();
     // Plays the sound for a turn just played; silent when muted.
     void PlayTurnSound(const checkers::Move& move);
     void ShowGameOver();
@@ -67,6 +71,8 @@ private:
     ComputerOpponent lastComputer_;
     MoveSelector selector_;
     Settings settings_;
+    Statistics statistics_;
+    ResultRecorder resultRecorder_;
     SoundPlayer sound_;
     BoardPanel* boardPanel_;
     SidebarPanel* sidebar_;
