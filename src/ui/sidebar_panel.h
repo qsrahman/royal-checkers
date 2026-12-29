@@ -60,7 +60,7 @@ private:
         wxStaticText* captured = nullptr;
     };
 
-    wxSizer* BuildPlayerRow(PlayerRow& row, Side side, const wxString& defaultName);
+    wxSizer* BuildPlayerRow(PlayerRow& row, Side side);
     void SetActive(PlayerRow& row, bool active);
     void FitHistoryColumns();
 

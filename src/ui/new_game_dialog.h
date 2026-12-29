@@ -10,9 +10,8 @@ namespace checkers {
 // case which side the human plays and how strong the computer is.
 class NewGameDialog : public wxDialog {
 public:
-    // `initial` preselects the choices; with no computer it falls back to a human playing
-    // Black against Medium.
-    NewGameDialog(wxWindow* parent, const GameSetup& initial);
+    // Preselects the mode and, for a game against the computer, the opponent.
+    NewGameDialog(wxWindow* parent, bool vsComputer, const ComputerOpponent& opponent);
 
     GameSetup setup() const;
 

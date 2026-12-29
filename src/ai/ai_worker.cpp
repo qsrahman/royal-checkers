@@ -37,14 +37,14 @@ void AiWorker::cancel() {
 
 void AiWorker::run() {
     for (;;) {
-        Request request;
+        std::optional<Request> request;
         {
             std::unique_lock<std::mutex> lock(mutex_);
             wake_.wait(lock, [this] { return stopping_ || pending_.has_value(); });
             if (stopping_) {
                 return;
             }
-            request = std::move(*pending_);
+            request = std::move(pending_);
             pending_.reset();
             // Under the lock, so a cancel() or request() that comes after this point is seen
             // by the search and one that came before it is not mistaken for a new one.
@@ -52,9 +52,9 @@ void AiWorker::run() {
         }
 
         SearchResult result =
-            searchBestMove(request.snapshot, request.settings, &cancel_, request.earlier);
+            searchBestMove(request->snapshot, request->settings, &cancel_, request->earlier);
         if (!result.cancelled) {
-            onResult_(request.token, std::move(result));
+            onResult_(request->token, std::move(result));
         }
     }
 }

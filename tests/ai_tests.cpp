@@ -321,6 +321,19 @@ TEST(EvaluatePositionalTest, RewardsAdvancementCrowningProximityCenterAndMobilit
     EXPECT_GT(kingScore(at(7, 2)), kingScore(at(7, 0)));  // two moves instead of one
 }
 
+TEST(EvaluatePositionalTest, TheSearchHorizonScoresLikeThePublicEvaluator) {
+    // At depth 1 every leaf is a quiet position with Red to move, scored by the search from the
+    // legal turns it already has; that must equal the stand-alone evaluator.
+    const TurnState start{ Board::startingPosition(), Side::Black, 0 };
+    int expected = -kWinScore;
+    for (const Move& move : generateLegalMoves(start.board, start.sideToMove)) {
+        const TurnState child = applyTurn(start, move);
+        expected = std::max(expected, -evaluatePositional(child.board, child.sideToMove));
+    }
+    EXPECT_EQ(searchAlphaBeta(start, 1, Evaluation::Positional).score, expected);
+    EXPECT_EQ(searchMinimax(start, 1, Evaluation::Positional).score, expected);
+}
+
 TEST(EvaluateTest, SelectsTheRequestedEvaluation) {
     const Board board = positionAfter(10).board;
     EXPECT_EQ(evaluate(board, Side::Black, Evaluation::Material),

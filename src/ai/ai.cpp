@@ -44,6 +44,47 @@ int finishedScore(const TurnState& state, GameStatus status, int ply) {
     return sideToMoveWins ? kWinScore - ply : -(kWinScore - ply);
 }
 
+int mobility(const Board& board, Side side) {
+    return static_cast<int>(generateLegalMoves(board, side).size());
+}
+
+// Material plus the per-piece terms of Evaluation::Positional: everything except mobility.
+int evaluatePieces(const Board& board, Side perspective) {
+    int score = 0;
+    for (int row = 0; row < kBoardSize; ++row) {
+        for (int col = 0; col < kBoardSize; ++col) {
+            const Square square{ row, col };
+            const auto piece = board.pieceAt(square);
+            if (!piece.has_value()) {
+                continue;
+            }
+
+            int value = piece->type == PieceType::King ? kKingValue : kManValue;
+            value += isCenterSquare(square) ? kCenterBonus : 0;
+            if (piece->type == PieceType::Man) {
+                const int advanced = piece->side == Side::Black ? row : kBoardSize - 1 - row;
+                value += advanced * kAdvancementPerRow;
+                if (advanced == kBoardSize - 2) {
+                    value += kNearCrowning;
+                }
+            }
+            score += piece->side == perspective ? value : -value;
+        }
+    }
+    return score;
+}
+
+// The score of an ongoing position at the horizon, for the side to move. `legal` is that
+// side's turns, so the search does not generate them a second time for the mobility term.
+int evaluateLeaf(const TurnState& state, const std::vector<Move>& legal, Evaluation evaluation) {
+    if (evaluation == Evaluation::Material) {
+        return evaluateMaterial(state.board, state.sideToMove);
+    }
+    const int ownMobility = static_cast<int>(legal.size());
+    return evaluatePieces(state.board, state.sideToMove) +
+           kMobilityPerMove * (ownMobility - mobility(state.board, otherSide(state.sideToMove)));
+}
+
 // Counts visited positions and stops a search once `limit` is reached. A search that stops
 // returns meaningless scores, so its caller must discard everything it produced.
 struct Budget {
@@ -128,7 +169,7 @@ std::optional<int> immediateScore(const TurnState& state, GameStatus status,
     // quiet position (the side to move has no choice but to take), so keep searching.
     const bool mustCapture = !legal.front().captured.empty();
     if (depth <= 0 && (!mustCapture || depth <= -kMaxCaptureExtension)) {
-        return evaluate(state.board, state.sideToMove, search.evaluation);
+        return evaluateLeaf(state, legal, search.evaluation);
     }
     return std::nullopt;
 }
@@ -140,6 +181,14 @@ int orderingScore(const Move& move) {
 }
 
 void orderMoves(std::vector<Move>& moves) {
+    // Most positions are quiet, where every turn scores alike and a stable sort changes
+    // nothing but still allocates; skip it.
+    const auto isQuiet = [](const Move& move) {
+        return orderingScore(move) == 0;
+    };
+    if (std::all_of(moves.begin(), moves.end(), isQuiet)) {
+        return;
+    }
     std::stable_sort(moves.begin(), moves.end(), [](const Move& lhs, const Move& rhs) {
         return orderingScore(lhs) > orderingScore(rhs);
     });
@@ -229,10 +278,6 @@ SearchResult searchRoot(const TurnState& root, std::vector<Move> legal, int dept
     return result;
 }
 
-int mobility(const Board& board, Side side) {
-    return static_cast<int>(generateLegalMoves(board, side).size());
-}
-
 }  // namespace
 
 int evaluateMaterial(const Board& board, Side perspective) {
@@ -251,31 +296,9 @@ int evaluateMaterial(const Board& board, Side perspective) {
 }
 
 int evaluatePositional(const Board& board, Side perspective) {
-    int score = evaluateMaterial(board, perspective);
-
-    for (int row = 0; row < kBoardSize; ++row) {
-        for (int col = 0; col < kBoardSize; ++col) {
-            const Square square{ row, col };
-            const auto piece = board.pieceAt(square);
-            if (!piece.has_value()) {
-                continue;
-            }
-
-            int bonus = isCenterSquare(square) ? kCenterBonus : 0;
-            if (piece->type == PieceType::Man) {
-                const int advanced = piece->side == Side::Black ? row : kBoardSize - 1 - row;
-                bonus += advanced * kAdvancementPerRow;
-                if (advanced == kBoardSize - 2) {
-                    bonus += kNearCrowning;
-                }
-            }
-            score += piece->side == perspective ? bonus : -bonus;
-        }
-    }
-
-    score +=
-        kMobilityPerMove * (mobility(board, perspective) - mobility(board, otherSide(perspective)));
-    return score;
+    return evaluatePieces(board, perspective) +
+           kMobilityPerMove *
+               (mobility(board, perspective) - mobility(board, otherSide(perspective)));
 }
 
 int evaluate(const Board& board, Side perspective, Evaluation evaluation) {

@@ -52,6 +52,9 @@ private:
     Game game_;
     // Fixed for the length of a game; changed only by BeginGame.
     GameSetup setup_;
+    // The computer opponent of the latest game against one, offered again by New Game even
+    // after a two-player game.
+    ComputerOpponent lastComputer_;
     MoveSelector selector_;
     BoardPanel* boardPanel_;
     SidebarPanel* sidebar_;

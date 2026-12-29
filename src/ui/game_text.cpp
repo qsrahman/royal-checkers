@@ -6,6 +6,18 @@ const char* sideName(Side side) noexcept {
     return side == Side::Red ? "Red" : "Black";
 }
 
+const char* difficultyName(Difficulty difficulty) noexcept {
+    switch (difficulty) {
+        case Difficulty::Easy:
+            return "Easy";
+        case Difficulty::Medium:
+            return "Medium";
+        case Difficulty::Hard:
+            return "Hard";
+    }
+    return "";
+}
+
 int squareNumber(Square square) noexcept {
     if (!isPlayableSquare(square)) {
         return 0;

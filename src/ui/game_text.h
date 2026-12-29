@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "ai/ai.h"
 #include "game/board.h"
 #include "game/game.h"
 #include "game/rules.h"
@@ -10,6 +11,9 @@ namespace checkers {
 
 // "Black" or "Red".
 const char* sideName(Side side) noexcept;
+
+// "Easy", "Medium" or "Hard".
+const char* difficultyName(Difficulty difficulty) noexcept;
 
 // Standard checkers square numbering, 1-32, counted from Black's side (row 0) left to right,
 // top to bottom. Returns 0 for a square that is not playable.

@@ -17,18 +17,6 @@ struct AiReply {
 
 wxDEFINE_EVENT(kAiResultEvent, wxThreadEvent);
 
-const char* difficultyName(Difficulty difficulty) {
-    switch (difficulty) {
-        case Difficulty::Easy:
-            return "Easy";
-        case Difficulty::Medium:
-            return "Medium";
-        case Difficulty::Hard:
-            return "Hard";
-    }
-    return "";
-}
-
 }  // namespace
 
 MainFrame::MainFrame()
@@ -170,7 +158,7 @@ void MainFrame::StartNewGame() {
     if (!ConfirmAbandon()) {
         return;
     }
-    NewGameDialog dialog(this, setup_);
+    NewGameDialog dialog(this, setup_.computer.has_value(), lastComputer_);
     if (dialog.ShowModal() == wxID_OK) {
         BeginGame(dialog.setup());
     }
@@ -186,6 +174,7 @@ void MainFrame::BeginGame(const GameSetup& setup) {
     setup_ = setup;
     game_ = Game();
     if (setup_.computer) {
+        lastComputer_ = *setup_.computer;
         sidebar_->SetComputerPlayer(
             setup_.computer->side,
             wxString::Format("Computer (%s)", difficultyName(setup_.computer->difficulty)));

@@ -14,6 +14,12 @@ Move makeMove(std::vector<Square> path, std::vector<Piece> captured = {}) {
     return move;
 }
 
+TEST(GameTextTest, NamesEachDifficulty) {
+    EXPECT_STREQ(difficultyName(Difficulty::Easy), "Easy");
+    EXPECT_STREQ(difficultyName(Difficulty::Medium), "Medium");
+    EXPECT_STREQ(difficultyName(Difficulty::Hard), "Hard");
+}
+
 TEST(GameTextTest, DescribesEachEndReason) {
     EXPECT_EQ(describeEndReason(Game()), "");
 

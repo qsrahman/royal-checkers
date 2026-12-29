@@ -1,5 +1,7 @@
 #include "ui/new_game_dialog.h"
 
+#include "ui/game_text.h"
+
 namespace checkers {
 
 namespace {
@@ -9,11 +11,13 @@ constexpr int kVsComputer = 1;
 
 }  // namespace
 
-NewGameDialog::NewGameDialog(wxWindow* parent, const GameSetup& initial)
+NewGameDialog::NewGameDialog(wxWindow* parent, bool vsComputer, const ComputerOpponent& opponent)
     : wxDialog(parent, wxID_ANY, "New Game") {
     const wxString modes[] = { "Two players on this computer", "Play against the computer" };
     const wxString sides[] = { "Black (moves first)", "Red" };
-    const wxString levels[] = { "Easy", "Medium", "Hard" };
+    const wxString levels[] = { difficultyName(Difficulty::Easy),
+                                difficultyName(Difficulty::Medium),
+                                difficultyName(Difficulty::Hard) };
 
     mode_ = new wxRadioBox(this, wxID_ANY, "Mode", wxDefaultPosition, wxDefaultSize, 2, modes, 1,
                            wxRA_SPECIFY_COLS);
@@ -22,16 +26,10 @@ NewGameDialog::NewGameDialog(wxWindow* parent, const GameSetup& initial)
     difficulty_ = new wxRadioBox(this, wxID_ANY, "Difficulty", wxDefaultPosition, wxDefaultSize, 3,
                                  levels, 3, wxRA_SPECIFY_COLS);
 
-    if (initial.computer) {
-        mode_->SetSelection(kVsComputer);
-        // The human plays the side the computer does not.
-        side_->SetSelection(initial.computer->side == Side::Red ? 0 : 1);
-        difficulty_->SetSelection(static_cast<int>(initial.computer->difficulty));
-    } else {
-        mode_->SetSelection(kTwoPlayers);
-        side_->SetSelection(0);
-        difficulty_->SetSelection(static_cast<int>(Difficulty::Medium));
-    }
+    mode_->SetSelection(vsComputer ? kVsComputer : kTwoPlayers);
+    // The human plays the side the computer does not.
+    side_->SetSelection(opponent.side == Side::Red ? 0 : 1);
+    difficulty_->SetSelection(static_cast<int>(opponent.difficulty));
     UpdateEnabled();
     mode_->Bind(wxEVT_RADIOBOX, [this](wxCommandEvent&) { UpdateEnabled(); });
 

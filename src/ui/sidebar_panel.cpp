@@ -24,6 +24,10 @@ wxFont withWeight(wxFont font, wxFontWeight weight) {
     return font;
 }
 
+wxString defaultName(Side side) {
+    return side == Side::Black ? "Player 1" : "Player 2";
+}
+
 }  // namespace
 
 SidebarPanel::SidebarPanel(wxWindow* parent) : wxPanel(parent, wxID_ANY) {
@@ -31,9 +35,8 @@ SidebarPanel::SidebarPanel(wxWindow* parent) : wxPanel(parent, wxID_ANY) {
 
     auto* root = new wxBoxSizer(wxVERTICAL);
 
-    root->Add(BuildPlayerRow(black_, Side::Black, "Player 1"),
-              wxSizerFlags().Expand().Border(wxALL, kPad));
-    root->Add(BuildPlayerRow(red_, Side::Red, "Player 2"),
+    root->Add(BuildPlayerRow(black_, Side::Black), wxSizerFlags().Expand().Border(wxALL, kPad));
+    root->Add(BuildPlayerRow(red_, Side::Red),
               wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT | wxBOTTOM, kPad));
 
     root->Add(new wxStaticLine(this), wxSizerFlags().Expand());
@@ -85,7 +88,7 @@ SidebarPanel::SidebarPanel(wxWindow* parent) : wxPanel(parent, wxID_ANY) {
     red_.name->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { call(onNamesChanged_); });
 }
 
-wxSizer* SidebarPanel::BuildPlayerRow(PlayerRow& row, Side side, const wxString& defaultName) {
+wxSizer* SidebarPanel::BuildPlayerRow(PlayerRow& row, Side side) {
     auto* box = new wxBoxSizer(wxVERTICAL);
 
     auto* top = new wxBoxSizer(wxHORIZONTAL);
@@ -95,7 +98,7 @@ wxSizer* SidebarPanel::BuildPlayerRow(PlayerRow& row, Side side, const wxString&
     row.color = new wxStaticText(this, wxID_ANY, sideName(side));
     row.color->SetMinSize(wxSize(44, -1));  // Aligns the name fields of both rows.
     top->Add(row.color, wxSizerFlags().CenterVertical().Border(wxRIGHT, kPad));
-    row.name = new wxTextCtrl(this, wxID_ANY, defaultName);
+    row.name = new wxTextCtrl(this, wxID_ANY, defaultName(side));
     top->Add(row.name, wxSizerFlags(1).CenterVertical());
     box->Add(top, wxSizerFlags().Expand());
 
@@ -128,7 +131,7 @@ void SidebarPanel::SetComputerPlayer(std::optional<Side> side, const wxString& l
             row.name->ChangeValue(label);
             row.name->Enable(false);
         } else if (computerSide_ == candidate) {
-            row.name->ChangeValue(candidate == Side::Black ? "Player 1" : "Player 2");
+            row.name->ChangeValue(defaultName(candidate));
             row.name->Enable(true);
         }
     }
