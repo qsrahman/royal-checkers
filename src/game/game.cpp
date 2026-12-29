@@ -19,50 +19,76 @@ GameStatus winStatus(Side winner) noexcept {
 
 }  // namespace
 
+TurnState applyTurn(const TurnState& state, const Move& move) {
+    TurnState next;
+    next.board = applyMove(state.board, move);
+    next.sideToMove = otherSide(state.sideToMove);
+    // Draw rules only apply between complete turns, never mid-capture sequence.
+    next.noProgressPlies =
+        (move.isCapture() || move.promoted) ? 0 : state.noProgressPlies + 1;
+    return next;
+}
+
+GameStatus statusOf(const TurnState& state, std::vector<Move>& legal) {
+    legal.clear();
+    const Side current = state.sideToMove;
+    const Side opponent = otherSide(current);
+
+    if (state.board.countPieces(current) == 0) {
+        return winStatus(opponent);
+    }
+    if (state.board.countPieces(opponent) == 0) {
+        return winStatus(current);
+    }
+
+    std::vector<Move> moves = generateLegalMoves(state.board, current);
+    if (moves.empty()) {
+        return winStatus(opponent);
+    }
+    if (state.noProgressPlies >= kNoProgressDrawPlies) {
+        return GameStatus::Draw;
+    }
+    legal = std::move(moves);
+    return GameStatus::Ongoing;
+}
+
 Game::Game() : Game(Board::startingPosition(), Side::Black) {}
 
-Game::Game(Board board, Side sideToMove) {
-    states_.push_back({ PositionKey{ std::move(board), sideToMove }, 0 });
+Game::Game(Board board, Side sideToMove, int noProgressPlies) {
+    states_.push_back(makeSnapshot(TurnState{ std::move(board), sideToMove, noProgressPlies }));
 }
 
 const Board& Game::board() const noexcept {
-    return currentState().position.board;
+    return currentState().state.board;
 }
 
 Side Game::sideToMove() const noexcept {
-    return currentState().position.sideToMove;
+    return currentState().state.sideToMove;
 }
 
 PositionKey Game::position() const noexcept {
-    return currentState().position;
+    return PositionKey{ board(), sideToMove() };
 }
 
-GameStatus Game::status() const {
-    return evaluateStatus(nullptr);
+const TurnState& Game::turnState() const noexcept {
+    return currentState().state;
 }
 
-std::vector<Move> Game::legalMoves() const {
-    std::vector<Move> legal;
-    if (evaluateStatus(&legal) != GameStatus::Ongoing) {
-        return {};
-    }
-    return legal;
+GameStatus Game::status() const noexcept {
+    return currentState().status;
+}
+
+const std::vector<Move>& Game::legalMoves() const noexcept {
+    return currentState().legal;
 }
 
 bool Game::isLegalMove(const Move& move) const {
-    std::vector<Move> legal;
-    if (evaluateStatus(&legal) != GameStatus::Ongoing) {
-        return false;
-    }
+    const std::vector<Move>& legal = legalMoves();
     return std::find(legal.begin(), legal.end(), move) != legal.end();
 }
 
 bool Game::playMove(const Move& move) {
-    std::vector<Move> legal;
-    if (evaluateStatus(&legal) != GameStatus::Ongoing) {
-        return false;
-    }
-    if (std::find(legal.begin(), legal.end(), move) == legal.end()) {
+    if (!isLegalMove(move)) {
         return false;
     }
 
@@ -71,18 +97,7 @@ bool Game::playMove(const Move& move) {
         states_.resize(currentIndex_ + 1);
     }
 
-    const Snapshot& current = currentState();
-    Snapshot next;
-    next.position.board = applyMove(current.position.board, move);
-    next.position.sideToMove = otherSide(current.position.sideToMove);
-    // Draw rules only apply between complete turns, never mid-capture sequence.
-    if (move.isCapture() || move.promoted) {
-        next.noProgressPlies = 0;
-    } else {
-        next.noProgressPlies = current.noProgressPlies + 1;
-    }
-
-    states_.push_back(std::move(next));
+    states_.push_back(makeSnapshot(applyTurn(currentState().state, move)));
     moves_.push_back(move);
     ++currentIndex_;
     return true;
@@ -116,7 +131,7 @@ std::vector<HistoryEntry> Game::moveHistory() const {
     std::vector<HistoryEntry> history;
     history.reserve(currentIndex_);
     for (std::size_t i = 0; i < currentIndex_; ++i) {
-        history.push_back({ states_[i].position.sideToMove, moves_[i] });
+        history.push_back({ states_[i].state.sideToMove, moves_[i] });
     }
     return history;
 }
@@ -125,43 +140,26 @@ const Game::Snapshot& Game::currentState() const noexcept {
     return states_[currentIndex_];
 }
 
-GameStatus Game::evaluateStatus(std::vector<Move>* legalMoves) const {
-    const Board& currentBoard = board();
-    const Side currentSide = sideToMove();
-    const Side opponent = otherSide(currentSide);
+Game::Snapshot Game::makeSnapshot(TurnState state) const {
+    Snapshot snapshot;
+    snapshot.status = statusOf(state, snapshot.legal);
 
-    if (currentBoard.countPieces(currentSide) == 0) {
-        return winStatus(opponent);
-    }
-    if (currentBoard.countPieces(opponent) == 0) {
-        return winStatus(currentSide);
-    }
-
-    std::vector<Move> moves = generateLegalMoves(currentBoard, currentSide);
-    const bool hasLegalMoves = !moves.empty();
-    if (legalMoves != nullptr) {
-        *legalMoves = std::move(moves);
-    }
-    if (!hasLegalMoves) {
-        return winStatus(opponent);
-    }
-    if (isThreefoldRepetition() || currentState().noProgressPlies >= kNoProgressDrawPlies) {
-        return GameStatus::Draw;
-    }
-    return GameStatus::Ongoing;
-}
-
-bool Game::isThreefoldRepetition() const {
-    const PositionKey& current = currentState().position;
-    int occurrences = 0;
-    for (std::size_t i = 0; i <= currentIndex_; ++i) {
-        if (states_[i].position == current) {
-            if (++occurrences >= 3) {
-                return true;
+    // Wins take precedence over draws, so repetition only matters for an ongoing game.
+    if (snapshot.status == GameStatus::Ongoing) {
+        // Counts the new state itself plus earlier occurrences in the applied history.
+        int occurrences = 1;
+        for (const Snapshot& earlier : states_) {
+            if (earlier.state.sideToMove == state.sideToMove && earlier.state.board == state.board) {
+                ++occurrences;
             }
         }
+        if (occurrences >= 3) {
+            snapshot.status = GameStatus::Draw;
+            snapshot.legal.clear();
+        }
     }
-    return false;
+    snapshot.state = std::move(state);
+    return snapshot;
 }
 
 }  // namespace checkers

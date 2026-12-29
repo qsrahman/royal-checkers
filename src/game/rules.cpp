@@ -30,7 +30,7 @@ bool isEmptyPlayableSquare(const Board& board, Square square) {
 
 void addJumpIfValid(std::vector<Jump>& jumps, const Board& board, Side side, Square from,
                     Square to) {
-    if (!isPlayableSquare(from) || !isPlayableSquare(to) || board.pieceAt(to).has_value()) {
+    if (!isPlayableSquare(to) || board.pieceAt(to).has_value()) {
         return;
     }
 
@@ -61,7 +61,9 @@ std::vector<Jump> singleJumps(const Board& board, Square from, Side side, PieceT
     return jumps;
 }
 
-void collectCaptureSequences(const Board& board, Side side, Square origin, Square current,
+// Explores jumps by making each one on `board` and undoing it afterwards, so the board is
+// unchanged when the call returns.
+void collectCaptureSequences(Board& board, Side side, Square origin, Square current,
                              PieceType type, std::vector<Square>& landings,
                              std::vector<Piece>& captured, std::vector<Move>& out) {
     const std::vector<Jump> jumps = singleJumps(board, current, side, type);
@@ -73,13 +75,13 @@ void collectCaptureSequences(const Board& board, Side side, Square origin, Squar
     }
 
     for (const Jump& jump : jumps) {
-        Board next = board;
-        next.clearSquare(current);
-        next.clearSquare(jump.capturedSquare);
-
+        const Piece mover{ side, type };
         const bool promotes = type == PieceType::Man && isPromotionRank(side, jump.to.row);
         const PieceType nextType = promotes ? PieceType::King : type;
-        next.setPiece(jump.to, Piece{ side, nextType });
+
+        board.clearSquare(current);
+        board.clearSquare(jump.capturedSquare);
+        board.setPiece(jump.to, Piece{ side, nextType });
 
         landings.push_back(jump.to);
         captured.push_back(jump.capturedPiece);
@@ -87,10 +89,15 @@ void collectCaptureSequences(const Board& board, Side side, Square origin, Squar
             // A man crowned during a capture sequence ends the turn immediately.
             out.push_back(Move{ origin, landings, captured, true });
         } else {
-            collectCaptureSequences(next, side, origin, jump.to, nextType, landings, captured, out);
+            collectCaptureSequences(board, side, origin, jump.to, nextType, landings, captured,
+                                    out);
         }
         captured.pop_back();
         landings.pop_back();
+
+        board.clearSquare(jump.to);
+        board.setPiece(jump.capturedSquare, jump.capturedPiece);
+        board.setPiece(current, mover);
     }
 }
 
@@ -134,17 +141,6 @@ std::vector<Move> generateOrdinaryMoves(const Board& board, Side side) {
     return moves;
 }
 
-bool isOrdinaryMoveValid(const Board& board, Side side, const Move& move) {
-    const auto piece = board.pieceAt(move.from);
-    if (!piece.has_value() || piece->side != side) {
-        return false;
-    }
-
-    std::vector<Move> candidates;
-    appendOrdinaryMoves(candidates, board, side, move.from, *piece);
-    return std::find(candidates.begin(), candidates.end(), move) != candidates.end();
-}
-
 std::vector<Move> generateCaptureSequences(const Board& board, Side side, Square from) {
     std::vector<Move> sequences;
     if (!isPlayableSquare(from)) {
@@ -156,9 +152,11 @@ std::vector<Move> generateCaptureSequences(const Board& board, Side side, Square
         return sequences;
     }
 
+    Board scratch = board;
     std::vector<Square> landings;
     std::vector<Piece> captured;
-    collectCaptureSequences(board, side, from, from, piece->type, landings, captured, sequences);
+    collectCaptureSequences(scratch, side, from, from, piece->type, landings, captured,
+                            sequences);
     return sequences;
 }
 
@@ -180,15 +178,6 @@ std::vector<Move> generateCaptures(const Board& board, Side side) {
     return captures;
 }
 
-bool isCaptureMoveValid(const Board& board, Side side, const Move& move) {
-    if (move.captured.empty()) {
-        return false;
-    }
-
-    const std::vector<Move> sequences = generateCaptureSequences(board, side, move.from);
-    return std::find(sequences.begin(), sequences.end(), move) != sequences.end();
-}
-
 std::vector<Move> generateLegalMoves(const Board& board, Side side) {
     std::vector<Move> moves = generateCaptures(board, side);
     if (moves.empty()) {
@@ -198,13 +187,8 @@ std::vector<Move> generateLegalMoves(const Board& board, Side side) {
 }
 
 bool isLegalMove(const Board& board, Side side, const Move& move) {
-    if (move.isCapture()) {
-        return isCaptureMoveValid(board, side, move);
-    }
-    if (!generateCaptures(board, side).empty()) {
-        return false;
-    }
-    return isOrdinaryMoveValid(board, side, move);
+    const std::vector<Move> legal = generateLegalMoves(board, side);
+    return std::find(legal.begin(), legal.end(), move) != legal.end();
 }
 
 Board applyMove(const Board& board, const Move& move) {

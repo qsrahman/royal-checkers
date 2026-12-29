@@ -249,6 +249,52 @@ TEST(GameTest, MoveLeavingOpponentWithoutLegalMovesWins) {
     EXPECT_EQ(game.sideToMove(), Side::Red);
 }
 
+TEST(TurnStateTest, ApplyTurnSwitchesSideAndCountsNoProgress) {
+    Game game;
+    const Move move = game.legalMoves().front();
+    const TurnState next = applyTurn(game.turnState(), move);
+    EXPECT_EQ(next.sideToMove, Side::Red);
+    EXPECT_EQ(next.noProgressPlies, 1);
+    EXPECT_EQ(next.board, applyMove(game.board(), move));
+}
+
+TEST(TurnStateTest, ApplyTurnResetsCounterOnCapture) {
+    Board board;
+    board.setPiece(at(2, 1), man(Side::Black));
+    board.setPiece(at(3, 2), man(Side::Red));
+    board.setPiece(at(7, 0), man(Side::Red));
+    const TurnState state{ board, Side::Black, 40 };
+    std::vector<Move> legal;
+    ASSERT_EQ(statusOf(state, legal), GameStatus::Ongoing);
+    ASSERT_EQ(legal.size(), 1u);
+    EXPECT_EQ(applyTurn(state, legal.front()).noProgressPlies, 0);
+}
+
+TEST(TurnStateTest, StatusOfReportsNoProgressDrawAndClearsMoves) {
+    Board board;
+    board.setPiece(at(0, 1), king(Side::Black));
+    board.setPiece(at(7, 0), king(Side::Red));
+    std::vector<Move> legal;
+    EXPECT_EQ(statusOf(TurnState{ board, Side::Black, 79 }, legal), GameStatus::Ongoing);
+    EXPECT_FALSE(legal.empty());
+    EXPECT_EQ(statusOf(TurnState{ board, Side::Black, 80 }, legal), GameStatus::Draw);
+    EXPECT_TRUE(legal.empty());
+}
+
+TEST(GameTest, SeededNoProgressCounterTriggersDrawAfterRemainingPlies) {
+    Board board;
+    board.setPiece(at(0, 1), king(Side::Black));
+    board.setPiece(at(7, 0), king(Side::Red));
+    Game game(board, Side::Black, 79);
+    EXPECT_EQ(game.turnState().noProgressPlies, 79);
+    ASSERT_EQ(game.status(), GameStatus::Ongoing);
+    ASSERT_TRUE(game.playMove(game.legalMoves().front()));
+    EXPECT_EQ(game.status(), GameStatus::Draw);
+    EXPECT_TRUE(game.legalMoves().empty());
+    ASSERT_TRUE(game.undo());
+    EXPECT_EQ(game.status(), GameStatus::Ongoing);
+}
+
 TEST(PositionKeyTest, IncludesBoardAndSideToMove) {
     Board board;
     board.setPiece({ 4, 3 }, man(Side::Black));

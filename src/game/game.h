@@ -24,6 +24,21 @@ inline bool operator!=(const PositionKey& lhs, const PositionKey& rhs) noexcept 
     return !(lhs == rhs);
 }
 
+// Everything that decides the next turn's legality and the draw rules except repetition
+// history. Cheap to copy, so an AI search can apply turns on its own copy without a Game.
+struct TurnState {
+    Board board;
+    Side sideToMove = Side::Black;
+    int noProgressPlies = 0;
+};
+
+// Applies a legal complete turn: switches side and updates the no-progress counter.
+TurnState applyTurn(const TurnState& state, const Move& move);
+
+// Status ignoring threefold repetition (which needs history). Fills `legal` with the side
+// to move's legal turns while the game is ongoing, and clears it otherwise.
+GameStatus statusOf(const TurnState& state, std::vector<Move>& legal);
+
 // Compact applied-turn record for display in the move history.
 struct HistoryEntry {
     Side side = Side::Black;
@@ -34,7 +49,8 @@ class Game {
 public:
     // Starts a new standard game with Black to move.
     Game();
-    Game(Board board, Side sideToMove);
+    // `noProgressPlies` seeds the 80-ply draw counter, for restoring a saved position.
+    Game(Board board, Side sideToMove, int noProgressPlies = 0);
 
     const Board& board() const noexcept;
     Side sideToMove() const noexcept;
@@ -42,13 +58,15 @@ public:
     // Lightweight snapshot for consumers that must not share Game state, such as
     // an AI search worker.
     PositionKey position() const noexcept;
+    // Position plus no-progress counter, for search. Repetition history is not included.
+    const TurnState& turnState() const noexcept;
 
     // Wins take precedence over draws. A draw is declared after threefold repetition
     // or 80 consecutive player moves without a capture or promotion.
-    GameStatus status() const;
+    GameStatus status() const noexcept;
 
     // Empty when the game is over.
-    std::vector<Move> legalMoves() const;
+    const std::vector<Move>& legalMoves() const noexcept;
     bool isLegalMove(const Move& move) const;
 
     // Applies a legal complete turn and alternates the side to move. Playing a move
@@ -66,19 +84,20 @@ public:
     std::vector<HistoryEntry> moveHistory() const;
 
 private:
+    // Status and legal moves are fixed once a state exists, so they are computed once when
+    // the snapshot is created. `legal` is empty unless the game is ongoing.
     struct Snapshot {
-        PositionKey position;
-        int noProgressPlies = 0;
+        TurnState state;
+        GameStatus status = GameStatus::Ongoing;
+        std::vector<Move> legal;
     };
 
     const Snapshot& currentState() const noexcept;
-    // Evaluates the current status and, when provided, outputs the side's legal moves.
-    GameStatus evaluateStatus(std::vector<Move>* legalMoves) const;
-    bool isThreefoldRepetition() const;
+    // Builds the snapshot for `state` as the next entry after states_.
+    Snapshot makeSnapshot(TurnState state) const;
 
     // states_[currentIndex_] is the current state and moves_[i] leads from states_[i]
     // to states_[i + 1]. Entries after currentIndex_ form the redo branch.
-    // Each snapshot stores the PositionKey used for repetition detection.
     std::vector<Snapshot> states_;
     std::vector<Move> moves_;
     std::size_t currentIndex_ = 0;

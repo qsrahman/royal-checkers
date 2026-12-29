@@ -52,6 +52,17 @@ Move ordinary(int fromRow, int fromCol, int toRow, int toCol, bool promoted = fa
     return makeMove({ at(fromRow, fromCol), at(toRow, toCol) }, {}, promoted);
 }
 
+// Membership checks over the generators, which are the engine's only move sources.
+bool isOrdinaryMoveValid(const Board& board, Side side, const Move& move) {
+    const std::vector<Move> moves = generateOrdinaryMoves(board, side);
+    return std::find(moves.begin(), moves.end(), move) != moves.end();
+}
+
+bool isCaptureMoveValid(const Board& board, Side side, const Move& move) {
+    const std::vector<Move> moves = generateCaptures(board, side);
+    return move.isCapture() && std::find(moves.begin(), moves.end(), move) != moves.end();
+}
+
 bool squareLess(const Square& lhs, const Square& rhs) {
     return std::tie(lhs.row, lhs.col) < std::tie(rhs.row, rhs.col);
 }

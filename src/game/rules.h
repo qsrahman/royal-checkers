@@ -35,7 +35,6 @@ inline bool operator!=(const Move& lhs, const Move& rhs) noexcept {
 
 // Non-capturing one-step moves.
 std::vector<Move> generateOrdinaryMoves(const Board& board, Side side);
-bool isOrdinaryMoveValid(const Board& board, Side side, const Move& move);
 
 // Complete capture sequences for a selected piece. A sequence continues with the same
 // piece until no further capture exists, unless a man is crowned, which ends the turn.
@@ -43,7 +42,6 @@ std::vector<Move> generateCaptureSequences(const Board& board, Side side, Square
 
 // Complete capture sequences available to the side.
 std::vector<Move> generateCaptures(const Board& board, Side side);
-bool isCaptureMoveValid(const Board& board, Side side, const Move& move);
 
 // Legal complete turns under the mandatory-capture rule: complete capture sequences if
 // any exist for the side, otherwise ordinary moves.
