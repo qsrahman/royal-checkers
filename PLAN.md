@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1–2.1 complete. Next: Step 2.2 (ordinary legal moves).
+**Status:** Steps 1.1–2.2 complete. Next: Step 2.3 (captures and mandatory capture).
 
 ## Phase 1 — Project foundation
 
@@ -36,7 +36,7 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 **Verify:** Test initial piece counts, locations, playable squares, and board bounds.
 
-### Step 2.2: Ordinary legal moves
+### Step 2.2: Ordinary legal moves (complete)
 - Generate one-step diagonal moves for men and kings.
 - Respect forward-only movement for men and bidirectional movement for kings.
 - Apply and validate ordinary moves.

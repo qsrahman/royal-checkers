@@ -52,7 +52,8 @@ constexpr bool isPlayableSquare(Square square) noexcept {
 }
 
 class Board {
-   public:
+
+public:
     Board() = default;
 
     static Board startingPosition();
@@ -67,7 +68,7 @@ class Board {
     bool operator==(const Board& other) const noexcept;
     bool operator!=(const Board& other) const noexcept;
 
-   private:
+private:
     std::array<std::optional<Piece>, static_cast<std::size_t>(kBoardSize* kBoardSize)> squares_{};
 };
 

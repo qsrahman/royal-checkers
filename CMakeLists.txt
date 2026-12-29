@@ -29,6 +29,7 @@ include(${wxWidgets_USE_FILE})
 
 add_library(royal_checkers_game STATIC
     src/game/board.cpp
+    src/game/rules.cpp
 )
 
 target_include_directories(royal_checkers_game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)

@@ -1,5 +1,6 @@
 add_executable(royal_checkers_tests
     board_tests.cpp
+    rules_tests.cpp
 )
 
 target_link_libraries(royal_checkers_tests PRIVATE royal_checkers_game GTest::gtest_main)

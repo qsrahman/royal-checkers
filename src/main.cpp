@@ -1,12 +1,12 @@
 #include <wx/wx.h>
 
 class MainFrame : public wxFrame {
-   public:
+public:
     MainFrame();
 };
 
 class RoyalCheckersApp : public wxApp {
-   public:
+public:
     bool OnInit() override;
 };
 

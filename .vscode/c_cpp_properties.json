@@ -1,0 +1,27 @@
+{
+  "configurations": [
+    {
+      "name": "macOS",
+      "includePath": [
+        "${workspaceFolder}/**",
+        "/opt/homebrew/include/wx-3.4/",
+        "/opt/homebrew/lib/wx/include/osx_cocoa-unicode-3.4"
+      ],
+      "macFrameworkPath": [
+        "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks"
+      ],
+      "defines": [
+        "WXUSINGDLL",
+        "__WXMAC__",
+        "__WXOSX__",
+        "__WXOSX_COCOA__",
+        "_FILE_OFFSET_BITS=64"
+      ],
+      "compilerPath": "/usr/bin/clang++",
+      "cStandard": "c17",
+      "cppStandard": "c++17",
+      "intelliSenseMode": "macos-clang-arm64"
+    }
+  ],
+  "version": 4
+}
