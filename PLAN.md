@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1–3.3 and 4.1–4.2 complete, plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Step 4.3 (iterative deepening and difficulty levels).
+**Status:** Steps 1.1–3.3 and 4.1–4.3 complete, plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Step 4.4 (background execution and cancellation).
 
 ## Phase 1 — Project foundation
 
@@ -126,7 +126,7 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 **Verify:** Alpha-beta returns the same result as plain minimax on fixed positions; all moves are legal; search effort is reduced and bounded.
 
-### Step 4.3: Iterative deepening and difficulty levels
+### Step 4.3: Iterative deepening and difficulty levels (complete)
 - Add iterative deepening over a deterministic node budget; return the best move from the last completed iteration.
 - Configure Easy (shallow search, basic evaluation), Medium, and Hard (deeper search, move ordering, positional evaluation) budgets.
 - Document the budgets and evaluation differences.

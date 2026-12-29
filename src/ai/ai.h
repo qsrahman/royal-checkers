@@ -33,6 +33,8 @@ struct SearchResult {
     int score = 0;
     // Positions visited, including the root.
     long nodes = 0;
+    // Depth of the last completed search; 0 if none completed (finished game).
+    int depth = 0;
 };
 
 // Both searches work on copies of `root`, so no live game is touched, and look `depth` turns
@@ -49,5 +51,28 @@ SearchResult searchMinimax(const TurnState& root, int depth,
 // the best move can differ from minimax's but is never worse.
 SearchResult searchAlphaBeta(const TurnState& root, int depth,
                              Evaluation evaluation = Evaluation::Material);
+
+enum class Difficulty { Easy, Medium, Hard };
+
+struct DifficultySettings {
+    Evaluation evaluation;
+    // Deepest iteration to search.
+    int maxDepth;
+    // Positions the search may visit before it stops. The first iteration (depth 1) is exempt.
+    long nodeBudget;
+};
+
+// Easy: depth 2, material only. Medium: material, up to depth 8, 20k positions. Hard: positional
+// evaluation, up to depth 14, 200k positions. See DECISIONS.md for how these were chosen.
+DifficultySettings settingsFor(Difficulty difficulty);
+
+// Iterative deepening with alpha-beta: searches depth 1, 2, 3... until `maxDepth` or the node
+// budget runs out, and returns the best move of the last iteration that finished (an iteration
+// the budget interrupts is discarded). The budget counts positions, not time, so a given
+// position and settings always give the same move. Returns no move if the game is over.
+SearchResult searchBestMove(const TurnState& root, const DifficultySettings& settings);
+inline SearchResult searchBestMove(const TurnState& root, Difficulty difficulty) {
+    return searchBestMove(root, settingsFor(difficulty));
+}
 
 }  // namespace checkers

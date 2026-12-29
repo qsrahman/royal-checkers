@@ -327,5 +327,114 @@ TEST(EvaluateTest, SelectsTheRequestedEvaluation) {
               evaluatePositional(board, Side::Red));
 }
 
+constexpr Difficulty kAllDifficulties[] = { Difficulty::Easy, Difficulty::Medium,
+                                            Difficulty::Hard };
+
+TEST(DifficultyTest, LevelsDifferInEffortAndHardIsTheStrongestEvaluator) {
+    const DifficultySettings easy = settingsFor(Difficulty::Easy);
+    const DifficultySettings medium = settingsFor(Difficulty::Medium);
+    const DifficultySettings hard = settingsFor(Difficulty::Hard);
+
+    EXPECT_LT(easy.nodeBudget, medium.nodeBudget);
+    EXPECT_LT(medium.nodeBudget, hard.nodeBudget);
+    EXPECT_LT(easy.maxDepth, medium.maxDepth);
+    EXPECT_LE(medium.maxDepth, hard.maxDepth);
+    EXPECT_EQ(easy.evaluation, Evaluation::Material);
+    EXPECT_EQ(medium.evaluation, Evaluation::Material);
+    EXPECT_EQ(hard.evaluation, Evaluation::Positional);
+}
+
+TEST(SearchBestMoveTest, EveryLevelReturnsALegalMoveWithinItsBudget) {
+    // Hard spends its whole budget on most positions, which is slow in a debug build, so it is
+    // only tried on the starting position.
+    const std::vector<TurnState> positions = samplePositions();
+    for (std::size_t index = 0; index < positions.size(); ++index) {
+        const TurnState& position = positions[index];
+        for (const Difficulty difficulty : kAllDifficulties) {
+            if (difficulty == Difficulty::Hard && index >= 1) {
+                continue;
+            }
+            const DifficultySettings settings = settingsFor(difficulty);
+            const SearchResult result = searchBestMove(position, settings);
+            ASSERT_TRUE(result.bestMove.has_value());
+            EXPECT_TRUE(isLegal(position, *result.bestMove));
+            EXPECT_GE(result.depth, 1);
+            EXPECT_LE(result.depth, settings.maxDepth);
+            EXPECT_LE(result.nodes, settings.nodeBudget);
+        }
+    }
+}
+
+TEST(SearchBestMoveTest, SameInputAlwaysGivesTheSameResultAndLeavesItUnchanged) {
+    const TurnState start = positionAfter(12);
+    const TurnState copy = start;
+    for (const Difficulty difficulty : { Difficulty::Easy, Difficulty::Medium }) {
+        const SearchResult first = searchBestMove(start, difficulty);
+        const SearchResult second = searchBestMove(start, difficulty);
+        ASSERT_TRUE(first.bestMove.has_value());
+        EXPECT_EQ(*first.bestMove, *second.bestMove);
+        EXPECT_EQ(first.score, second.score);
+        EXPECT_EQ(first.nodes, second.nodes);
+        EXPECT_EQ(first.depth, second.depth);
+    }
+    EXPECT_EQ(start.board, copy.board);
+    EXPECT_EQ(start.sideToMove, copy.sideToMove);
+}
+
+TEST(SearchBestMoveTest, ALargerBudgetSearchesDeeperAndAFixedDepthMatchesAlphaBeta) {
+    const TurnState start = positionAfter(12);
+    const DifficultySettings small{ Evaluation::Material, 12, 300 };
+    const DifficultySettings large{ Evaluation::Material, 12, 30000 };
+
+    const SearchResult shallow = searchBestMove(start, small);
+    const SearchResult deep = searchBestMove(start, large);
+    EXPECT_LT(shallow.depth, deep.depth);
+    EXPECT_LE(shallow.nodes, small.nodeBudget);
+
+    // The result is that of the last completed iteration, however the budget ended.
+    for (const SearchResult& result : { shallow, deep }) {
+        ASSERT_TRUE(result.bestMove.has_value());
+        EXPECT_EQ(result.score, searchAlphaBeta(start, result.depth).score);
+    }
+}
+
+TEST(SearchBestMoveTest, StopsAtTheDepthLimitWhenTheBudgetIsAmple) {
+    const TurnState start = positionAfter(12);
+    const DifficultySettings settings{ Evaluation::Positional, 4, 1000000 };
+    const SearchResult result = searchBestMove(start, settings);
+    EXPECT_EQ(result.depth, 4);
+    EXPECT_EQ(result.score, searchAlphaBeta(start, 4, Evaluation::Positional).score);
+}
+
+TEST(SearchBestMoveTest, AlwaysFinishesTheFirstIterationEvenWithATinyBudget) {
+    const TurnState start{ Board::startingPosition(), Side::Black, 0 };
+    const SearchResult result =
+        searchBestMove(start, DifficultySettings{ Evaluation::Material, 6, 1 });
+    ASSERT_TRUE(result.bestMove.has_value());
+    EXPECT_TRUE(isLegal(start, *result.bestMove));
+    EXPECT_EQ(result.depth, 1);
+}
+
+TEST(SearchBestMoveTest, StopsDeepeningOnceTheGameIsDecidedAndFindsTheWin) {
+    Board board;
+    board.setPiece(at(2, 1), man(Side::Black));
+    board.setPiece(at(3, 2), man(Side::Red));
+    const SearchResult result =
+        searchBestMove(TurnState{ board, Side::Black, 0 }, Difficulty::Hard);
+    ASSERT_TRUE(result.bestMove.has_value());
+    EXPECT_EQ(result.score, kWinScore - 1);
+    EXPECT_EQ(result.depth, 1);
+}
+
+TEST(SearchBestMoveTest, ReportsNoMoveForAFinishedGame) {
+    Board board;
+    board.setPiece(at(2, 1), man(Side::Black));
+    const SearchResult result =
+        searchBestMove(TurnState{ board, Side::Black, 0 }, Difficulty::Easy);
+    EXPECT_FALSE(result.bestMove.has_value());
+    EXPECT_EQ(result.score, kWinScore);
+    EXPECT_EQ(result.nodes, 1);
+}
+
 }  // namespace
 }  // namespace checkers

@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cstdlib>
+#include <limits>
 #include <vector>
 
 namespace checkers {
@@ -80,11 +82,32 @@ int negamax(const TurnState& state, int depth, int ply, Evaluation evaluation, l
     return best;
 }
 
+// Counts visited positions and stops a search once `limit` is reached. A search that stops
+// returns meaningless scores, so its caller must discard everything it produced.
+struct Budget {
+    long limit = std::numeric_limits<long>::max();
+    long nodes = 0;
+    bool exhausted = false;
+
+    // Counts one more position; false once the budget is spent.
+    bool spend() {
+        if (nodes >= limit) {
+            exhausted = true;
+            return false;
+        }
+        ++nodes;
+        return true;
+    }
+};
+
 // Fail-soft alpha-beta: the result is exact when it lies inside (alpha, beta) and otherwise
-// only a bound on the true score, which is all the caller needs.
+// only a bound on the true score, which is all the caller needs. Returns 0 (to be discarded)
+// once the budget is exhausted.
 int alphaBeta(const TurnState& state, int depth, int ply, int alpha, int beta,
-              Evaluation evaluation, long& nodes) {
-    ++nodes;
+              Evaluation evaluation, Budget& budget) {
+    if (!budget.spend()) {
+        return 0;
+    }
 
     std::vector<Move> legal;
     const GameStatus status = statusOf(state, legal);
@@ -96,7 +119,10 @@ int alphaBeta(const TurnState& state, int depth, int ply, int alpha, int beta,
     int best = -kInfinity;
     for (const Move& move : legal) {
         const int score = -alphaBeta(applyTurn(state, move), depth - 1, ply + 1, -beta, -alpha,
-                                     evaluation, nodes);
+                                     evaluation, budget);
+        if (budget.exhausted) {
+            return 0;
+        }
         best = std::max(best, score);
         alpha = std::max(alpha, score);
         if (alpha >= beta) {
@@ -104,6 +130,38 @@ int alphaBeta(const TurnState& state, int depth, int ply, int alpha, int beta,
         }
     }
     return best;
+}
+
+// Searches `root` (which must be ongoing, with `legal` its turns) to a fixed depth. `first`,
+// when given, is searched before the other turns: after a shallower iteration it is usually
+// best, and a good first move prunes the rest. The result has no best move if the budget ran out.
+SearchResult searchRoot(const TurnState& root, std::vector<Move> legal, int depth,
+                        Evaluation evaluation, Budget& budget, const std::optional<Move>& first) {
+    orderMoves(legal);
+    if (first.has_value()) {
+        const auto it = std::find(legal.begin(), legal.end(), *first);
+        if (it != legal.end()) {
+            std::rotate(legal.begin(), it, it + 1);
+        }
+    }
+
+    SearchResult result;
+    result.score = -kInfinity;
+    for (const Move& move : legal) {
+        // Only a move that beats the best so far matters, so search the rest with that bound.
+        const int score = -alphaBeta(applyTurn(root, move), depth - 1, 1, -kInfinity, -result.score,
+                                     evaluation, budget);
+        if (budget.exhausted) {
+            result.bestMove.reset();
+            return result;
+        }
+        if (score > result.score) {
+            result.score = score;
+            result.bestMove = move;
+        }
+    }
+    result.depth = depth;
+    return result;
 }
 
 int mobility(const Board& board, Side side) {
@@ -187,28 +245,66 @@ SearchResult searchMinimax(const TurnState& root, int depth, Evaluation evaluati
 SearchResult searchAlphaBeta(const TurnState& root, int depth, Evaluation evaluation) {
     assert(depth >= 1 && "searchAlphaBeta requires a positive depth");
 
-    SearchResult result;
-    result.nodes = 1;
+    std::vector<Move> legal;
+    const GameStatus status = statusOf(root, legal);
+    if (status != GameStatus::Ongoing) {
+        SearchResult finished;
+        finished.score = finishedScore(root, status, 0);
+        finished.nodes = 1;
+        return finished;
+    }
+
+    Budget budget;
+    budget.nodes = 1;
+    SearchResult result = searchRoot(root, std::move(legal), depth, evaluation, budget, {});
+    result.nodes = budget.nodes;
+    return result;
+}
+
+DifficultySettings settingsFor(Difficulty difficulty) {
+    switch (difficulty) {
+        case Difficulty::Easy:
+            return { Evaluation::Material, 2, 500 };
+        case Difficulty::Medium:
+            return { Evaluation::Material, 8, 20000 };
+        case Difficulty::Hard:
+            return { Evaluation::Positional, 14, 200000 };
+    }
+    return { Evaluation::Material, 2, 500 };
+}
+
+SearchResult searchBestMove(const TurnState& root, const DifficultySettings& settings) {
+    assert(settings.maxDepth >= 1 && "searchBestMove requires a positive depth limit");
 
     std::vector<Move> legal;
     const GameStatus status = statusOf(root, legal);
     if (status != GameStatus::Ongoing) {
-        result.score = finishedScore(root, status, 0);
-        return result;
+        SearchResult finished;
+        finished.score = finishedScore(root, status, 0);
+        finished.nodes = 1;
+        return finished;
     }
 
-    orderMoves(legal);
-    result.score = -kInfinity;
-    for (const Move& move : legal) {
-        // Only a move that beats the best so far matters, so search the rest with that bound.
-        const int score = -alphaBeta(applyTurn(root, move), depth - 1, 1, -kInfinity, -result.score,
-                                     evaluation, result.nodes);
-        if (score > result.score) {
-            result.score = score;
-            result.bestMove = move;
+    Budget budget;
+    budget.nodes = 1;
+    SearchResult best;
+    for (int depth = 1; depth <= settings.maxDepth; ++depth) {
+        // The first iteration is not limited, so there is always a move to return. It visits
+        // at most a few dozen positions.
+        budget.limit = depth == 1 ? std::numeric_limits<long>::max() : settings.nodeBudget;
+        SearchResult iteration =
+            searchRoot(root, legal, depth, settings.evaluation, budget, best.bestMove);
+        if (!iteration.bestMove.has_value()) {
+            break;
+        }
+        best = std::move(iteration);
+        // A decided game cannot change with more depth.
+        if (std::abs(best.score) >= kWinScore - settings.maxDepth - 1) {
+            break;
         }
     }
-    return result;
+    best.nodes = budget.nodes;
+    return best;
 }
 
 }  // namespace checkers
