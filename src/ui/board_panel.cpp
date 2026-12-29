@@ -485,7 +485,8 @@ void BoardPanel::OnKeyDown(wxKeyEvent& event) {
         case WXK_SPACE:
         case WXK_RETURN:
         case WXK_NUMPAD_ENTER:
-            if (onSquareClicked_) {
+            // A held key must not select and deselect the piece over and over.
+            if (onSquareClicked_ && !event.IsAutoRepeat()) {
                 onSquareClicked_(cursor_);
             }
             break;

@@ -26,6 +26,19 @@ struct AiReply {
 
 wxDEFINE_EVENT(kAiResultEvent, wxThreadEvent);
 
+// A file that failed validation at startup is moved aside, not overwritten by the next write,
+// and the user is told. `what` is "settings" or "statistics"; `consequence` says what happens next.
+void ReportDamagedFile(wxWindow* parent, const std::filesystem::path& path, const wxString& what,
+                       const std::string& error, const wxString& consequence) {
+    const auto kept = setAsideDamagedFile(path);
+    wxMessageBox(
+        "The " + what + " file could not be read (" + wxString::FromUTF8(error) + "), so " +
+            consequence + "." +
+            (kept ? "\n\nThe old file was kept as " + wxString::FromUTF8(kept->string()) + "."
+                  : "\n\nThe old file could not be moved aside and will be overwritten."),
+        what.Capitalize(), wxOK | wxICON_WARNING, parent);
+}
+
 }  // namespace
 
 MainFrame::MainFrame()
@@ -66,15 +79,15 @@ MainFrame::MainFrame()
     });
     Bind(kAiResultEvent, &MainFrame::OnAiResult, this);
 
-    // A missing file means defaults. A damaged one also does, and is left alone until the user
-    // changes a setting, so nothing is lost silently.
-    settings_ = loadSettingsFromFile(defaultSettingsPath()).settings;
+    // A missing file means defaults and zeros; a damaged one also does, but is set aside below
+    // (once the window exists) so nothing is lost silently.
+    const std::filesystem::path settingsPath = defaultSettingsPath();
+    const SettingsResult loadedSettings = loadSettingsFromFile(settingsPath);
+    settings_ = loadedSettings.settings;
 
-    // A damaged statistics file is set aside, not overwritten by the next game, and the user is told.
     const std::filesystem::path statisticsPath = defaultStatisticsPath();
     const StatisticsResult loadedStatistics = loadStatisticsFromFile(statisticsPath);
     statistics_ = loadedStatistics.statistics;
-    const bool statisticsDamaged = !loadedStatistics.error.empty();
 
     // The first game: the human plays Black against a Medium computer.
     GameSetup first;
@@ -83,15 +96,13 @@ MainFrame::MainFrame()
     Centre();
     boardPanel_->SetFocus();  // So the board can be played from the keyboard right away.
 
-    if (statisticsDamaged) {
-        const auto kept = setAsideDamagedFile(statisticsPath);
-        wxMessageBox(
-            "The statistics file could not be read (" + wxString::FromUTF8(loadedStatistics.error) +
-                "), so counting starts again from zero." +
-                (kept ? "\n\nThe old file was kept as " + wxString::FromUTF8(kept->string()) + "."
-                      : wxString(
-                            "\n\nThe old file could not be moved aside and will be overwritten.")),
-            "Statistics", wxOK | wxICON_WARNING, this);
+    if (!loadedSettings.error.empty()) {
+        ReportDamagedFile(this, settingsPath, "settings", loadedSettings.error,
+                          "the default sound settings are in use");
+    }
+    if (!loadedStatistics.error.empty()) {
+        ReportDamagedFile(this, statisticsPath, "statistics", loadedStatistics.error,
+                          "counting starts again from zero");
     }
 }
 
