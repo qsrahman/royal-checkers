@@ -377,8 +377,7 @@ void MainFrame::ShowAbout() {
     info.SetName("Royal Checkers");
     info.SetVersion(ROYAL_CHECKERS_VERSION);
     info.SetDescription("American/English Checkers for two players or against the computer.");
-    info.SetCopyright("Copyright (c) 2026 Que (qsrahman)\nMIT License");
-    info.SetWebSite("https://github.com/qsrahman/royal-checkers");
+    info.SetCopyright("Copyright (c) 2026 Que (qsrahman). MIT License.");
     wxAboutBox(info, this);
 }
 
