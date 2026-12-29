@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 
 project(RoyalCheckers
-    VERSION 0.9.2
+    VERSION 0.9.3
     DESCRIPTION "American/English Checkers for macOS"
     LANGUAGES CXX
 )
@@ -20,6 +20,15 @@ endif()
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+
+# Assertion messages embed __FILE__; map the source and build directories to relative paths so the
+# shipped binary does not contain the builder's home directory.
+if(NOT MSVC)
+    add_compile_options(
+        -ffile-prefix-map=${CMAKE_SOURCE_DIR}=.
+        -ffile-prefix-map=${CMAKE_BINARY_DIR}=build
+    )
+endif()
 
 option(ROYAL_CHECKERS_BUILD_TESTS "Build unit tests" ON)
 
