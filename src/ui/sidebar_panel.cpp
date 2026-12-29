@@ -1,5 +1,7 @@
 #include "ui/sidebar_panel.h"
 
+#include "ui/game_text.h"
+
 namespace checkers {
 
 namespace {
@@ -86,7 +88,7 @@ wxString SidebarPanel::PlayerName(Side side) const {
     wxString name = row.name->GetValue();
     name.Trim(true).Trim(false);
     if (name.empty()) {
-        return side == Side::Black ? "Black" : "Red";
+        return sideName(side);
     }
     return name;
 }

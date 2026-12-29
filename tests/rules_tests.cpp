@@ -926,6 +926,13 @@ TEST(PromotionEndsCaptureTurnTest, ManChainStopsOnPromotionAndDoesNotContinueAsK
 }  // namespace
 namespace {
 
+TEST(CapturedSquareTest, IsTheMidpointInEveryDirection) {
+    EXPECT_EQ(capturedSquare(at(2, 1), at(4, 3)), at(3, 2));
+    EXPECT_EQ(capturedSquare(at(4, 3), at(2, 1)), at(3, 2));
+    EXPECT_EQ(capturedSquare(at(2, 3), at(4, 1)), at(3, 2));
+    EXPECT_EQ(capturedSquare(at(4, 1), at(2, 3)), at(3, 2));
+}
+
 TEST(KingLoopTest, SequenceReturnsToOriginAndNeverJumpsAPieceTwice) {
     Board board;
     board.setPiece(at(3, 2), king(Side::Black));

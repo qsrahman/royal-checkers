@@ -249,6 +249,24 @@ TEST(GameTest, MoveLeavingOpponentWithoutLegalMovesWins) {
     EXPECT_EQ(game.sideToMove(), Side::Red);
 }
 
+TEST(GameTest, CaptureRequiredFollowsTheLegalTurns) {
+    EXPECT_FALSE(Game().captureRequired());
+
+    Board board;
+    board.setPiece(at(3, 2), man(Side::Black));
+    board.setPiece(at(4, 3), man(Side::Red));
+    board.setPiece(at(0, 1), man(Side::Black));
+    Game game(board, Side::Black);
+    EXPECT_TRUE(game.captureRequired());
+    ASSERT_TRUE(game.playMove(makeMove({ at(3, 2), at(5, 4) }, { man(Side::Red) })));
+    EXPECT_FALSE(game.captureRequired());
+
+    // Not required once the game is over, even if the last position held a capture.
+    Board finished;
+    finished.setPiece(at(3, 2), man(Side::Black));
+    EXPECT_FALSE(Game(finished, Side::Black).captureRequired());
+}
+
 TEST(TurnStateTest, ApplyTurnSwitchesSideAndCountsNoProgress) {
     Game game;
     const Move move = game.legalMoves().front();

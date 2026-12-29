@@ -7,6 +7,9 @@
 
 namespace checkers {
 
+// "Black" or "Red".
+const char* sideName(Side side) noexcept;
+
 // Standard checkers square numbering, 1-32, counted from Black's side (row 0) left to right,
 // top to bottom. Returns 0 for a square that is not playable.
 int squareNumber(Square square) noexcept;

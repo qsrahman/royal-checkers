@@ -2,6 +2,10 @@
 
 namespace checkers {
 
+const char* sideName(Side side) noexcept {
+    return side == Side::Red ? "Red" : "Black";
+}
+
 int squareNumber(Square square) noexcept {
     if (!isPlayableSquare(square)) {
         return 0;

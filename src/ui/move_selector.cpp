@@ -88,10 +88,8 @@ BoardHighlights MoveSelector::highlights(const Game& game) const {
         return result;
     }
 
-    // Legal turns are all captures or none are, so the first one tells whether a capture is forced.
-    const std::vector<Move>& legal = game.legalMoves();
-    if (!legal.empty() && legal.front().isCapture()) {
-        for (const Move& move : legal) {
+    if (game.captureRequired()) {
+        for (const Move& move : game.legalMoves()) {
             addUnique(result.mustCapture, move.from);
         }
     }
@@ -111,8 +109,7 @@ Board MoveSelector::displayBoard(const Game& game) const {
     Square current = *selected_;
     board.clearSquare(current);
     for (const Square landing : path_) {
-        board.clearSquare(
-            Square{ (current.row + landing.row) / 2, (current.col + landing.col) / 2 });
+        board.clearSquare(capturedSquare(current, landing));
         current = landing;
     }
     board.setPiece(current, *jumper);

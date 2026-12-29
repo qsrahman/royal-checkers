@@ -33,6 +33,11 @@ inline bool operator!=(const Move& lhs, const Move& rhs) noexcept {
     return !(lhs == rhs);
 }
 
+// The square jumped over by a capture step from `from` to `to` (two squares apart diagonally).
+constexpr Square capturedSquare(Square from, Square to) noexcept {
+    return Square{ (from.row + to.row) / 2, (from.col + to.col) / 2 };
+}
+
 // Non-capturing one-step moves.
 std::vector<Move> generateOrdinaryMoves(const Board& board, Side side);
 

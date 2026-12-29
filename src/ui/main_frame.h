@@ -18,6 +18,9 @@ private:
     void OnUndo();
     void OnRedo();
     void StartNewGame();
+    // Every change to the game (move played, undo, redo, new game) goes through here so
+    // that nothing stale, such as a partial selection, survives it.
+    void OnGameChanged();
     void RefreshView();
     wxString StatusText(const BoardHighlights& highlights) const;
 

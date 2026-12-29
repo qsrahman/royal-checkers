@@ -86,6 +86,11 @@ bool Game::isLegalMove(const Move& move) const {
     return std::find(legal.begin(), legal.end(), move) != legal.end();
 }
 
+bool Game::captureRequired() const noexcept {
+    const std::vector<Move>& legal = legalMoves();
+    return !legal.empty() && legal.front().isCapture();
+}
+
 bool Game::playMove(const Move& move) {
     if (!isLegalMove(move)) {
         return false;

@@ -4,14 +4,6 @@
 
 namespace checkers {
 
-namespace {
-
-wxString sideName(Side side) {
-    return side == Side::Red ? "Red" : "Black";
-}
-
-}  // namespace
-
 MainFrame::MainFrame()
     : wxFrame(nullptr, wxID_ANY, "Royal Checkers", wxDefaultPosition, wxSize(1000, 660)),
       boardPanel_(new BoardPanel(this)),
@@ -37,25 +29,26 @@ MainFrame::MainFrame()
 void MainFrame::OnSquareClicked(Square square) {
     if (selector_.click(game_, square) == MoveSelector::Outcome::Completed) {
         game_.playMove(selector_.completedMove());
+        OnGameChanged();
+    } else {
+        RefreshView();
     }
-    RefreshView();
 }
 
 void MainFrame::OnUndo() {
     // A partly chosen multi-jump is not a turn yet, so Undo first takes it back.
     if (selector_.isMidJump()) {
         selector_.reset();
+        RefreshView();
     } else if (game_.undo()) {
-        selector_.reset();
+        OnGameChanged();
     }
-    RefreshView();
 }
 
 void MainFrame::OnRedo() {
     if (game_.redo()) {
-        selector_.reset();
+        OnGameChanged();
     }
-    RefreshView();
 }
 
 void MainFrame::StartNewGame() {
@@ -66,6 +59,10 @@ void MainFrame::StartNewGame() {
         return;
     }
     game_ = Game();
+    OnGameChanged();
+}
+
+void MainFrame::OnGameChanged() {
     selector_.reset();
     RefreshView();
 }

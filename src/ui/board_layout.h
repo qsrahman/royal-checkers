@@ -17,7 +17,7 @@ public:
     static constexpr double kFrameInset = 8.0;
     static constexpr double kBoardInset = 24.0;
     static constexpr double kSquareSize = 64.0;
-    static constexpr double kBoardSize = kSquareSize * checkers::kBoardSize;
+    static constexpr double kBoardExtent = kSquareSize * kBoardSize;
 
     // `flipped` draws Red's side at the top, for viewing from Black's side.
     BoardLayout(double width, double height, bool flipped = false)
@@ -33,8 +33,8 @@ public:
 
     // Top-left corner of the square in view units; the square is kSquareSize wide.
     void squareOrigin(Square square, double& x, double& y) const noexcept {
-        const int column = flipped_ ? checkers::kBoardSize - 1 - square.col : square.col;
-        const int row = flipped_ ? checkers::kBoardSize - 1 - square.row : square.row;
+        const int column = flipped_ ? kBoardSize - 1 - square.col : square.col;
+        const int row = flipped_ ? kBoardSize - 1 - square.row : square.row;
         x = kBoardInset + column * kSquareSize;
         y = kBoardInset + row * kSquareSize;
     }
@@ -43,13 +43,13 @@ public:
     std::optional<Square> squareAt(double pixelX, double pixelY) const noexcept {
         const double viewX = (pixelX - originX_) / scale_ - kBoardInset;
         const double viewY = (pixelY - originY_) / scale_ - kBoardInset;
-        if (viewX < 0.0 || viewY < 0.0 || viewX >= kBoardSize || viewY >= kBoardSize) {
+        if (viewX < 0.0 || viewY < 0.0 || viewX >= kBoardExtent || viewY >= kBoardExtent) {
             return std::nullopt;
         }
         const int column = static_cast<int>(std::floor(viewX / kSquareSize));
         const int row = static_cast<int>(std::floor(viewY / kSquareSize));
-        return Square{ flipped_ ? checkers::kBoardSize - 1 - row : row,
-                       flipped_ ? checkers::kBoardSize - 1 - column : column };
+        return Square{ flipped_ ? kBoardSize - 1 - row : row,
+                       flipped_ ? kBoardSize - 1 - column : column };
     }
 
 private:

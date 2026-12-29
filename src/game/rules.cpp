@@ -47,12 +47,12 @@ void addJumpIfValid(std::vector<Jump>& jumps, const Board& board, Side side, Squ
         return;
     }
 
-    const Square capturedSquare{ (from.row + to.row) / 2, (from.col + to.col) / 2 };
-    const auto capturedPiece = board.pieceAt(capturedSquare);
+    const Square jumped = capturedSquare(from, to);
+    const auto capturedPiece = board.pieceAt(jumped);
     if (!capturedPiece.has_value() || capturedPiece->side == side) {
         return;
     }
-    jumps.push_back(Jump{ to, capturedSquare, *capturedPiece });
+    jumps.push_back(Jump{ to, jumped, *capturedPiece });
 }
 
 std::vector<Jump> singleJumps(const Board& board, Square from, Side side, PieceType type) {
@@ -215,14 +215,13 @@ Board applyMove(const Board& board, const Move& move) {
         }
 
         if (isCapture) {
-            const Square capturedSquare{ (current.row + next.row) / 2,
-                                         (current.col + next.col) / 2 };
-            const auto capturedPiece = result.pieceAt(capturedSquare);
+            const Square jumped = capturedSquare(current, next);
+            const auto capturedPiece = result.pieceAt(jumped);
             if (!capturedPiece.has_value() || *capturedPiece != move.captured[i]) {
                 assert(false && "applyMove captured-piece mismatch");
                 return board;
             }
-            result.clearSquare(capturedSquare);
+            result.clearSquare(jumped);
         }
 
         result.clearSquare(current);

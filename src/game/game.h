@@ -68,6 +68,9 @@ public:
     // Empty when the game is over.
     const std::vector<Move>& legalMoves() const noexcept;
     bool isLegalMove(const Move& move) const;
+    // True when the side to move must capture. Turns are all captures or none are, so this
+    // is whether the legal turns are captures; false once the game is over.
+    bool captureRequired() const noexcept;
 
     // Applies a legal complete turn and alternates the side to move. Playing a move
     // after undo discards the redo branch. Returns false without changing state if

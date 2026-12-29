@@ -14,6 +14,11 @@ Move makeMove(std::vector<Square> path, std::vector<Piece> captured = {}) {
     return move;
 }
 
+TEST(GameTextTest, NamesTheSides) {
+    EXPECT_STREQ(sideName(Side::Black), "Black");
+    EXPECT_STREQ(sideName(Side::Red), "Red");
+}
+
 TEST(GameTextTest, SquareNumbersRunOneToThirtyTwoFromBlacksSide) {
     EXPECT_EQ(squareNumber({ 0, 1 }), 1);
     EXPECT_EQ(squareNumber({ 0, 7 }), 4);
