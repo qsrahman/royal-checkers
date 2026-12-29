@@ -2,6 +2,10 @@
 
 #include <wx/wx.h>
 
+#include <cstdint>
+#include <memory>
+
+#include "ai/ai_worker.h"
 #include "game/game.h"
 #include "ui/board_panel.h"
 #include "ui/move_selector.h"
@@ -12,6 +16,8 @@ namespace checkers {
 class MainFrame : public wxFrame {
 public:
     MainFrame();
+    // Stops the AI thread before the rest of the frame is torn down.
+    ~MainFrame() override;
 
 private:
     void BuildMenuBar();
@@ -24,6 +30,11 @@ private:
     void OnGameChanged();
     // Runs once a played move has finished sliding into place.
     void OnMoveShown();
+    // Starts a background search for the side to move. Its result is applied only if the game
+    // has not changed since (see aiGeneration_). Nothing calls it until human-vs-AI play exists.
+    void RequestAiMove(Difficulty difficulty);
+    // Runs on the UI thread with the worker's result.
+    void OnAiResult(wxThreadEvent& event);
     void ShowGameOver();
     void RefreshView();
 
@@ -35,6 +46,11 @@ private:
     MoveSelector selector_;
     BoardPanel* boardPanel_;
     SidebarPanel* sidebar_;
+    // Identifies the game position an AI request was made for. OnGameChanged advances it, so a
+    // result carrying an older value belongs to a game that no longer exists and is dropped.
+    std::uint64_t aiGeneration_ = 0;
+    // Last member: destroyed (and its thread joined) first.
+    std::unique_ptr<AiWorker> aiWorker_;
 };
 
 }  // namespace checkers

@@ -1,6 +1,7 @@
 #include "ai/ai.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cassert>
 #include <cstdlib>
 #include <limits>
@@ -87,10 +88,18 @@ int negamax(const TurnState& state, int depth, int ply, Evaluation evaluation, l
 struct Budget {
     long limit = std::numeric_limits<long>::max();
     long nodes = 0;
+    // Set from another thread to stop the search; checked at every position.
+    const std::atomic<bool>* cancel = nullptr;
     bool exhausted = false;
+    bool cancelled = false;
 
-    // Counts one more position; false once the budget is spent.
+    // Counts one more position; false once the budget is spent or the search is cancelled.
     bool spend() {
+        if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) {
+            exhausted = true;
+            cancelled = true;
+            return false;
+        }
         if (nodes >= limit) {
             exhausted = true;
             return false;
@@ -273,7 +282,8 @@ DifficultySettings settingsFor(Difficulty difficulty) {
     return { Evaluation::Material, 2, 500 };
 }
 
-SearchResult searchBestMove(const TurnState& root, const DifficultySettings& settings) {
+SearchResult searchBestMove(const TurnState& root, const DifficultySettings& settings,
+                            const std::atomic<bool>* cancel) {
     assert(settings.maxDepth >= 1 && "searchBestMove requires a positive depth limit");
 
     std::vector<Move> legal;
@@ -287,6 +297,7 @@ SearchResult searchBestMove(const TurnState& root, const DifficultySettings& set
 
     Budget budget;
     budget.nodes = 1;
+    budget.cancel = cancel;
     SearchResult best;
     for (int depth = 1; depth <= settings.maxDepth; ++depth) {
         // The first iteration is not limited, so there is always a move to return. It visits
@@ -294,6 +305,12 @@ SearchResult searchBestMove(const TurnState& root, const DifficultySettings& set
         budget.limit = depth == 1 ? std::numeric_limits<long>::max() : settings.nodeBudget;
         SearchResult iteration =
             searchRoot(root, legal, depth, settings.evaluation, budget, best.bestMove);
+        if (budget.cancelled) {
+            // The caller no longer wants an answer, so do not offer a half-searched one.
+            best = SearchResult{};
+            best.cancelled = true;
+            break;
+        }
         if (!iteration.bestMove.has_value()) {
             break;
         }

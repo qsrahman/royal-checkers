@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <optional>
 
 #include "game/board.h"
@@ -35,6 +36,8 @@ struct SearchResult {
     long nodes = 0;
     // Depth of the last completed search; 0 if none completed (finished game).
     int depth = 0;
+    // True if the search was stopped by its cancel flag; there is then no best move.
+    bool cancelled = false;
 };
 
 // Both searches work on copies of `root`, so no live game is touched, and look `depth` turns
@@ -70,7 +73,11 @@ DifficultySettings settingsFor(Difficulty difficulty);
 // budget runs out, and returns the best move of the last iteration that finished (an iteration
 // the budget interrupts is discarded). The budget counts positions, not time, so a given
 // position and settings always give the same move. Returns no move if the game is over.
-SearchResult searchBestMove(const TurnState& root, const DifficultySettings& settings);
+//
+// `cancel`, if given, may be set from another thread; the search then stops within a few
+// positions and returns no move with `cancelled` set. It is only read, never reset.
+SearchResult searchBestMove(const TurnState& root, const DifficultySettings& settings,
+                            const std::atomic<bool>* cancel = nullptr);
 inline SearchResult searchBestMove(const TurnState& root, Difficulty difficulty) {
     return searchBestMove(root, settingsFor(difficulty));
 }

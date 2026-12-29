@@ -1,5 +1,6 @@
 add_executable(royal_checkers_tests
     ai_tests.cpp
+    ai_worker_tests.cpp
     board_layout_tests.cpp
     board_tests.cpp
     game_tests.cpp

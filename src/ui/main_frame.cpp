@@ -8,6 +8,14 @@ namespace {
 
 enum MenuId { kRestartId = wxID_HIGHEST + 1, kShowSquareNumbersId };
 
+// What the worker thread hands to the UI thread.
+struct AiReply {
+    std::uint64_t token;
+    SearchResult result;
+};
+
+wxDEFINE_EVENT(kAiResultEvent, wxThreadEvent);
+
 }  // namespace
 
 MainFrame::MainFrame()
@@ -32,8 +40,20 @@ MainFrame::MainFrame()
     sidebar_->SetRestartHandler([this] { StartNewGame(); });
     sidebar_->SetNamesChangedHandler([this] { RefreshView(); });
 
+    // The callback runs on the worker thread, where only queueing an event is safe.
+    aiWorker_ = std::make_unique<AiWorker>([this](std::uint64_t token, SearchResult result) {
+        auto* event = new wxThreadEvent(kAiResultEvent);
+        event->SetPayload(AiReply{ token, std::move(result) });
+        wxQueueEvent(this, event);
+    });
+    Bind(kAiResultEvent, &MainFrame::OnAiResult, this);
+
     RefreshView();
     Centre();
+}
+
+MainFrame::~MainFrame() {
+    aiWorker_.reset();
 }
 
 void MainFrame::BuildMenuBar() {
@@ -127,8 +147,27 @@ void MainFrame::StartNewGame() {
 }
 
 void MainFrame::OnGameChanged() {
+    // A search in flight was started for a position that no longer exists.
+    ++aiGeneration_;
+    aiWorker_->cancel();
     selector_.reset();
     RefreshView();
+}
+
+void MainFrame::RequestAiMove(Difficulty difficulty) {
+    aiWorker_->request(aiGeneration_, game_.turnState(), settingsFor(difficulty));
+}
+
+void MainFrame::OnAiResult(wxThreadEvent& event) {
+    const auto reply = event.GetPayload<AiReply>();
+    // A cancelled search reports nothing, but one that finished just before the cancel can
+    // still arrive; the generation check catches it.
+    if (reply.token != aiGeneration_ || !reply.result.bestMove.has_value()) {
+        return;
+    }
+    if (game_.playMove(*reply.result.bestMove)) {
+        OnGameChanged();
+    }
 }
 
 void MainFrame::OnMoveShown() {

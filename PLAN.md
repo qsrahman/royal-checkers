@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1–3.3 and 4.1–4.3 complete, plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Step 4.4 (background execution and cancellation).
+**Status:** Steps 1.1–3.3 and 4.1–4.4 complete, plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Step 4.5 (human-versus-AI flow).
 
 ## Phase 1 — Project foundation
 
@@ -134,13 +134,15 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 **Verify:** All levels return legal moves, budgets are distinct and bounded, and fixed positions/budgets produce deterministic results.
 
-### Step 4.4: Background execution and cancellation
+### Step 4.4: Background execution and cancellation (complete)
 - Run search on a worker thread.
 - Deliver results to the UI thread using wxWidgets-safe event/callback mechanisms.
 - Add cancellation and a game-position/generation token.
 - Invalidate results after restart, new game, undo, or shutdown.
 
 **Verify:** UI remains responsive; cancelled or stale results are never applied; shutdown does not race with the worker.
+
+**Result:** Verified headlessly (worker tests, also clean under ThreadSanitizer). The `MainFrame` wiring (event delivery, generation check, cancel on every game change, join on destruction) is in place but has no trigger until Step 4.5, so responsiveness with a live search is verified there.
 
 ### Step 4.5: Human-versus-AI flow
 - Add side selection (default human plays Black) and difficulty selection before the game starts; keep both fixed for that game.

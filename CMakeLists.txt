@@ -37,11 +37,14 @@ target_include_directories(royal_checkers_game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR
 target_compile_features(royal_checkers_game PUBLIC cxx_std_17)
 target_compile_options(royal_checkers_game PRIVATE ${ROYAL_CHECKERS_WARNING_OPTIONS})
 
+find_package(Threads REQUIRED)
+
 add_library(royal_checkers_ai STATIC
     src/ai/ai.cpp
+    src/ai/ai_worker.cpp
 )
 
-target_link_libraries(royal_checkers_ai PUBLIC royal_checkers_game)
+target_link_libraries(royal_checkers_ai PUBLIC royal_checkers_game Threads::Threads)
 target_compile_options(royal_checkers_ai PRIVATE ${ROYAL_CHECKERS_WARNING_OPTIONS})
 
 add_library(royal_checkers_ui_logic STATIC
@@ -60,7 +63,7 @@ add_executable(royal_checkers
     src/ui/sidebar_panel.cpp
 )
 
-target_link_libraries(royal_checkers PRIVATE royal_checkers_ui_logic ${wxWidgets_LIBRARIES})
+target_link_libraries(royal_checkers PRIVATE royal_checkers_ai royal_checkers_ui_logic ${wxWidgets_LIBRARIES})
 
 target_include_directories(royal_checkers PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
