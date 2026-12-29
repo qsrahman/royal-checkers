@@ -19,6 +19,7 @@ Decisions from the roadmap review (2026-12-29). Items marked "default" were acce
 - **AI search (default).** Deterministic node budgets per difficulty with iterative deepening; when the budget runs out, return the best move from the last completed iteration. No transposition table in v1. Easy uses shallow search and basic evaluation; Medium and Hard use alpha-beta, move ordering, positional evaluation, and larger budgets. Exact budgets are tuned and documented in Step 4.3.
 - **Statistics (default).** vs Computer: games, wins, losses, draws from the human's perspective, broken down by difficulty. Local: games, Red wins, Black wins, draws. Overall totals combine both. No streaks or per-name statistics in v1. Restarting an unfinished game is not recorded; a finished game is recorded exactly once.
 - **Assets (chosen).** Images, icons, and sounds are CC0 or equivalently permissive, committed under `assets/`, with source and license recorded in `assets/ATTRIBUTION.md`. No unlicensed third-party assets.
+- **Board visual direction (chosen).** Board 01, "Classic Maple & Walnut", from the `mockups/` exploration is the visual direction for the board UI: honey maple light squares (`#E8C98F`/`#D9B574`), dark walnut playable squares (`#6D3F24`/`#57301B`), a wide walnut frame (`#4A2A18`/`#2F1A0E`) with boxwood/brass inlay (`#D6B46C`/`#F0D79C`), and stained red/black wood pieces (`#B8342B`/`#741914` and `#2A211D`/`#100D0B`) with concentric ring detailing and gold crown indicators on kings.
 
 ## Technical choices
 
