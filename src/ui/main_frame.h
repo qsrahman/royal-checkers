@@ -4,6 +4,7 @@
 
 #include "game/game.h"
 #include "ui/board_panel.h"
+#include "ui/move_selector.h"
 
 namespace checkers {
 
@@ -12,7 +13,11 @@ public:
     MainFrame();
 
 private:
+    void OnSquareClicked(Square square);
+    void RefreshView();
+
     Game game_;
+    MoveSelector selector_;
     BoardPanel* boardPanel_;
 };
 

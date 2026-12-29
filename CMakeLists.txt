@@ -37,6 +37,13 @@ target_include_directories(royal_checkers_game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR
 target_compile_features(royal_checkers_game PUBLIC cxx_std_17)
 target_compile_options(royal_checkers_game PRIVATE ${ROYAL_CHECKERS_WARNING_OPTIONS})
 
+add_library(royal_checkers_ui_logic STATIC
+    src/ui/move_selector.cpp
+)
+
+target_link_libraries(royal_checkers_ui_logic PUBLIC royal_checkers_game)
+target_compile_options(royal_checkers_ui_logic PRIVATE ${ROYAL_CHECKERS_WARNING_OPTIONS})
+
 add_executable(royal_checkers
     MACOSX_BUNDLE
     src/main.cpp
@@ -44,7 +51,7 @@ add_executable(royal_checkers
     src/ui/main_frame.cpp
 )
 
-target_link_libraries(royal_checkers PRIVATE royal_checkers_game ${wxWidgets_LIBRARIES})
+target_link_libraries(royal_checkers PRIVATE royal_checkers_ui_logic ${wxWidgets_LIBRARIES})
 
 target_include_directories(royal_checkers PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src

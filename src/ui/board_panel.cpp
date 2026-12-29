@@ -4,6 +4,7 @@
 #include <wx/graphics.h>
 
 #include <memory>
+#include <utility>
 
 #include "ui/board_layout.h"
 
@@ -28,6 +29,10 @@ const wxColour kBlackLight(0x2A, 0x21, 0x1D);
 const wxColour kBlackDark(0x10, 0x0D, 0x0B);
 const wxColour kCrownGold(0xF0, 0xD7, 0x9C);
 const wxColour kCrownEdge(0xB0, 0x86, 0x32);
+
+const wxColour kSelectGold(0xFF, 0xD2, 0x4A);
+const wxColour kMoveMark(0xF4, 0xEA, 0xCF);
+const wxColour kCaptureMark(0xFF, 0x7A, 0x3D);
 
 constexpr double kPieceRadius = 25.0;
 
@@ -79,6 +84,54 @@ void drawSquares(wxGraphicsContext& gc, const BoardLayout& layout) {
             gc.SetBrush(*wxTRANSPARENT_BRUSH);
             gc.SetPen(strokePen(gc, wxColour(0, 0, 0, 30), 0.8));
             gc.DrawRectangle(x, y, size, size);
+        }
+    }
+}
+
+void drawSquareCenter(const BoardLayout& layout, Square square, double& cx, double& cy) {
+    layout.squareOrigin(square, cx, cy);
+    cx += BoardLayout::kSquareSize / 2;
+    cy += BoardLayout::kSquareSize / 2;
+}
+
+// Shapes, not just colors, carry the meaning: a solid ring selects, a dashed ring marks a
+// piece that must capture, a dot is a step and a dot with a cross is a capture landing.
+void drawHighlights(wxGraphicsContext& gc, const BoardLayout& layout,
+                    const BoardHighlights& highlights) {
+    gc.SetBrush(*wxTRANSPARENT_BRUSH);
+
+    gc.SetPen(
+        gc.CreatePen(wxGraphicsPenInfo(kCaptureMark).Width(3.0).Style(wxPENSTYLE_SHORT_DASH)));
+    for (const Square square : highlights.mustCapture) {
+        double cx = 0.0;
+        double cy = 0.0;
+        drawSquareCenter(layout, square, cx, cy);
+        gc.DrawEllipse(cx - 29, cy - 29, 58, 58);
+    }
+
+    if (highlights.selected.has_value()) {
+        double cx = 0.0;
+        double cy = 0.0;
+        drawSquareCenter(layout, *highlights.selected, cx, cy);
+        gc.SetPen(strokePen(gc, kSelectGold, 4.0));
+        gc.DrawEllipse(cx - 29, cy - 29, 58, 58);
+    }
+
+    const wxColour& markColour = highlights.destinationsAreCaptures ? kCaptureMark : kMoveMark;
+    for (const Square square : highlights.destinations) {
+        double cx = 0.0;
+        double cy = 0.0;
+        drawSquareCenter(layout, square, cx, cy);
+        gc.SetPen(strokePen(gc, markColour, 3.0));
+        gc.DrawEllipse(cx - 16, cy - 16, 32, 32);
+        gc.SetBrush(wxBrush(markColour));
+        gc.SetPen(wxNullPen);
+        gc.DrawEllipse(cx - 6, cy - 6, 12, 12);
+        gc.SetBrush(*wxTRANSPARENT_BRUSH);
+        if (highlights.destinationsAreCaptures) {
+            gc.SetPen(strokePen(gc, markColour, 3.0));
+            gc.StrokeLine(cx - 10, cy - 10, cx + 10, cy + 10);
+            gc.StrokeLine(cx - 10, cy + 10, cx + 10, cy - 10);
         }
     }
 }
@@ -150,11 +203,17 @@ BoardPanel::BoardPanel(wxWindow* parent) : wxPanel(parent, wxID_ANY) {
     SetMinSize(wxSize(320, 320));
     Bind(wxEVT_PAINT, &BoardPanel::OnPaint, this);
     Bind(wxEVT_SIZE, &BoardPanel::OnSize, this);
+    Bind(wxEVT_LEFT_DOWN, &BoardPanel::OnLeftDown, this);
 }
 
-void BoardPanel::SetBoard(const Board& board) {
+void BoardPanel::SetView(const Board& board, const BoardHighlights& highlights) {
     board_ = board;
+    highlights_ = highlights;
     Refresh();
+}
+
+void BoardPanel::SetSquareClickHandler(std::function<void(Square)> handler) {
+    onSquareClicked_ = std::move(handler);
 }
 
 void BoardPanel::SetFlipped(bool flipped) {
@@ -180,7 +239,20 @@ void BoardPanel::OnPaint(wxPaintEvent&) {
 
     drawFrame(*gc);
     drawSquares(*gc, layout);
+    drawHighlights(*gc, layout, highlights_);
     drawPieces(*gc, layout, board_);
+}
+
+void BoardPanel::OnLeftDown(wxMouseEvent& event) {
+    if (!onSquareClicked_) {
+        return;
+    }
+    const wxSize size = GetClientSize();
+    const BoardLayout layout(size.GetWidth(), size.GetHeight(), flipped_);
+    const auto square = layout.squareAt(event.GetX(), event.GetY());
+    if (square.has_value()) {
+        onSquareClicked_(*square);
+    }
 }
 
 void BoardPanel::OnSize(wxSizeEvent& event) {

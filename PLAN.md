@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1–3.1 complete (3.1 resize behavior verified by unit tests; window resizing not exercised manually). Next: Step 3.2 (selection and legal-move feedback).
+**Status:** Steps 1.1–3.2 complete (window resizing not exercised manually). Next: Step 3.3 (sidebar, local two-player, undo/redo).
 
 ## Phase 1 — Project foundation
 
@@ -93,7 +93,7 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 **Verify:** Launch and inspect the initial board at multiple window sizes.
 
-### Step 3.2: Selection and legal-move feedback
+### Step 3.2: Selection and legal-move feedback (complete)
 - Handle mouse selection and destination clicks.
 - Highlight the selected piece and legal destinations.
 - Show mandatory captures and forced multi-jump continuation.
