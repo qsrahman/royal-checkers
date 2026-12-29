@@ -19,14 +19,22 @@ inline bool operator!=(const Move& lhs, const Move& rhs) noexcept {
     return !(lhs == rhs);
 }
 
-// Ordinary (non-capturing) moves. Captures and the mandatory-capture rule are added in
-// later steps, so these functions do not consider captures yet.
+// Non-capturing one-step moves.
 std::vector<Move> generateOrdinaryMoves(const Board& board, Side side);
-
 bool isOrdinaryMoveValid(const Board& board, Side side, const Move& move);
 
-// Applies a valid ordinary move and crowns a man that reaches the opponent's back rank.
-// Precondition: isOrdinaryMoveValid(board, piece side, move) is true.
-Board applyOrdinaryMove(const Board& board, const Move& move);
+// Single-jump captures. Multi-jump turns are added in Step 2.4.
+std::vector<Move> generateCaptures(const Board& board, Side side);
+bool isCaptureMoveValid(const Board& board, Side side, const Move& move);
+
+// Legal moves under the mandatory-capture rule: captures if any exist for the side,
+// otherwise ordinary moves.
+std::vector<Move> generateLegalMoves(const Board& board, Side side);
+bool isLegalMove(const Board& board, Side side, const Move& move);
+
+// Applies a valid ordinary move or single capture, removes the jumped piece for captures,
+// and crowns a man reaching the opponent's back rank.
+// Precondition: move is a valid ordinary move or capture for the moving side.
+Board applyMove(const Board& board, const Move& move);
 
 }  // namespace checkers

@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1–2.2 complete. Next: Step 2.3 (captures and mandatory capture).
+**Status:** Steps 1.1–2.3 complete. Next: Step 2.4 (multi-jump turns).
 
 ## Phase 1 — Project foundation
 
@@ -44,7 +44,7 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 **Verify:** Test each direction, blocked destinations, occupied squares, invalid coordinates, and promotion on an ordinary move.
 
-### Step 2.3: Captures and mandatory capture
+### Step 2.3: Captures and mandatory capture (complete)
 - Generate jumps for men and kings.
 - Remove the captured piece when applying a capture.
 - If any capture exists, exclude all ordinary moves.

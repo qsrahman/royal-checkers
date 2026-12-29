@@ -210,13 +210,13 @@ TEST(OrdinaryMoveValidationTest, RejectsOffBoardSquares) {
     EXPECT_FALSE(isOrdinaryMoveValid(board, Side::Red, step(7, 0, 6, 8)));
 }
 
-TEST(OrdinaryMoveApplyTest, MovesPieceAndLeavesOriginalBoardUnchanged) {
+TEST(MoveApplyTest, MovesPieceAndLeavesOriginalBoardUnchanged) {
     Board board;
     board.setPiece({ 3, 2 }, man(Side::Black));
     board.setPiece({ 0, 1 }, man(Side::Red));
     const Board before = board;
 
-    const Board after = applyOrdinaryMove(board, step(3, 2, 4, 1));
+    const Board after = applyMove(board, step(3, 2, 4, 1));
 
     EXPECT_FALSE(after.pieceAt({ 3, 2 }).has_value());
     ASSERT_TRUE(after.pieceAt({ 4, 1 }).has_value());
@@ -227,52 +227,301 @@ TEST(OrdinaryMoveApplyTest, MovesPieceAndLeavesOriginalBoardUnchanged) {
     EXPECT_EQ(board, before);
 }
 
-TEST(OrdinaryMoveApplyTest, BlackManIsCrownedOnRedBackRank) {
+TEST(MoveApplyTest, BlackManIsCrownedOnRedBackRank) {
     Board board;
     board.setPiece({ 6, 1 }, man(Side::Black));
 
     const std::array<Move, 2> moves = { step(6, 1, 7, 0), step(6, 1, 7, 2) };
     for (const Move& move : moves) {
         ASSERT_TRUE(isOrdinaryMoveValid(board, Side::Black, move)) << move;
-        const Board after = applyOrdinaryMove(board, move);
+        const Board after = applyMove(board, move);
         EXPECT_FALSE(after.pieceAt(move.from).has_value());
         ASSERT_TRUE(after.pieceAt(move.to).has_value());
         EXPECT_EQ(*after.pieceAt(move.to), king(Side::Black));
     }
 }
 
-TEST(OrdinaryMoveApplyTest, RedManIsCrownedOnBlackBackRank) {
+TEST(MoveApplyTest, RedManIsCrownedOnBlackBackRank) {
     Board board;
     board.setPiece({ 1, 2 }, man(Side::Red));
 
     const std::array<Move, 2> moves = { step(1, 2, 0, 1), step(1, 2, 0, 3) };
     for (const Move& move : moves) {
         ASSERT_TRUE(isOrdinaryMoveValid(board, Side::Red, move)) << move;
-        const Board after = applyOrdinaryMove(board, move);
+        const Board after = applyMove(board, move);
         EXPECT_FALSE(after.pieceAt(move.from).has_value());
         ASSERT_TRUE(after.pieceAt(move.to).has_value());
         EXPECT_EQ(*after.pieceAt(move.to), king(Side::Red));
     }
 }
 
-TEST(OrdinaryMoveApplyTest, ManNotReachingBackRankStaysMan) {
+TEST(MoveApplyTest, ManNotReachingBackRankStaysMan) {
     Board board;
     board.setPiece({ 3, 2 }, man(Side::Black));
 
-    const Board after = applyOrdinaryMove(board, step(3, 2, 4, 1));
+    const Board after = applyMove(board, step(3, 2, 4, 1));
 
     ASSERT_TRUE(after.pieceAt({ 4, 1 }).has_value());
     EXPECT_EQ(*after.pieceAt({ 4, 1 }), man(Side::Black));
 }
 
-TEST(OrdinaryMoveApplyTest, KingRemainsKingOnBackRank) {
+TEST(MoveApplyTest, KingRemainsKingOnBackRank) {
     Board board;
     board.setPiece({ 6, 1 }, king(Side::Black));
 
-    const Board after = applyOrdinaryMove(board, step(6, 1, 7, 2));
+    const Board after = applyMove(board, step(6, 1, 7, 2));
 
     ASSERT_TRUE(after.pieceAt({ 7, 2 }).has_value());
     EXPECT_EQ(*after.pieceAt({ 7, 2 }), king(Side::Black));
+}
+
+TEST(CaptureGenerationTest, BlackManCapturesDiagonallyForwardInBothDirections) {
+    Board board;
+    board.setPiece({ 3, 2 }, man(Side::Black));
+    board.setPiece({ 4, 1 }, man(Side::Red));
+    board.setPiece({ 4, 3 }, man(Side::Red));
+
+    expectMoves(generateCaptures(board, Side::Black), { step(3, 2, 5, 0), step(3, 2, 5, 4) });
+}
+
+TEST(CaptureGenerationTest, RedManCapturesDiagonallyForwardInBothDirections) {
+    Board board;
+    board.setPiece({ 4, 5 }, man(Side::Red));
+    board.setPiece({ 3, 4 }, man(Side::Black));
+    board.setPiece({ 3, 6 }, man(Side::Black));
+
+    expectMoves(generateCaptures(board, Side::Red), { step(4, 5, 2, 3), step(4, 5, 2, 7) });
+}
+
+TEST(CaptureGenerationTest, MenCannotCaptureBackward) {
+    Board blackBoard;
+    blackBoard.setPiece({ 3, 2 }, man(Side::Black));
+    blackBoard.setPiece({ 2, 1 }, man(Side::Red));
+    blackBoard.setPiece({ 2, 3 }, man(Side::Red));
+    EXPECT_TRUE(generateCaptures(blackBoard, Side::Black).empty());
+
+    Board redBoard;
+    redBoard.setPiece({ 4, 5 }, man(Side::Red));
+    redBoard.setPiece({ 5, 4 }, man(Side::Black));
+    redBoard.setPiece({ 5, 6 }, man(Side::Black));
+    EXPECT_TRUE(generateCaptures(redBoard, Side::Red).empty());
+}
+
+TEST(CaptureGenerationTest, KingsCaptureInAllFourDiagonalDirections) {
+    for (const Side side : { Side::Red, Side::Black }) {
+        const Side opponent = side == Side::Red ? Side::Black : Side::Red;
+        Board board;
+        board.setPiece({ 3, 2 }, king(side));
+        board.setPiece({ 2, 1 }, man(opponent));
+        board.setPiece({ 2, 3 }, man(opponent));
+        board.setPiece({ 4, 1 }, man(opponent));
+        board.setPiece({ 4, 3 }, man(opponent));
+
+        expectMoves(generateCaptures(board, side),
+                    { step(3, 2, 1, 0), step(3, 2, 1, 4), step(3, 2, 5, 0), step(3, 2, 5, 4) });
+    }
+}
+
+TEST(CaptureGenerationTest, OwnPiecesCannotBeJumped) {
+    Board board;
+    board.setPiece({ 3, 2 }, man(Side::Black));
+    board.setPiece({ 4, 3 }, man(Side::Black));
+
+    EXPECT_TRUE(generateCaptures(board, Side::Black).empty());
+    EXPECT_FALSE(isCaptureMoveValid(board, Side::Black, step(3, 2, 5, 4)));
+}
+
+TEST(CaptureGenerationTest, LandingSquareMustBeEmptyAndOnBoard) {
+    {
+        Board board;
+        board.setPiece({ 3, 2 }, man(Side::Black));
+        board.setPiece({ 4, 3 }, man(Side::Red));
+        board.setPiece({ 5, 4 }, man(Side::Black));
+        EXPECT_TRUE(generateCaptures(board, Side::Black).empty());
+    }
+    {
+        Board board;
+        board.setPiece({ 3, 2 }, man(Side::Black));
+        board.setPiece({ 4, 3 }, man(Side::Red));
+        board.setPiece({ 5, 4 }, man(Side::Red));
+        EXPECT_TRUE(generateCaptures(board, Side::Black).empty());
+    }
+    {
+        Board board;
+        board.setPiece({ 6, 5 }, man(Side::Black));
+        board.setPiece({ 7, 6 }, king(Side::Red));
+        EXPECT_TRUE(generateCaptures(board, Side::Black).empty());
+    }
+    {
+        Board board;
+        board.setPiece({ 5, 6 }, man(Side::Black));
+        board.setPiece({ 6, 7 }, king(Side::Red));
+        EXPECT_TRUE(generateCaptures(board, Side::Black).empty());
+    }
+}
+
+TEST(CaptureGenerationTest, KingsAndMenCanBeJumped) {
+    Board board;
+    board.setPiece({ 3, 2 }, man(Side::Black));
+    board.setPiece({ 4, 3 }, king(Side::Red));
+
+    expectMoves(generateCaptures(board, Side::Black), { step(3, 2, 5, 4) });
+}
+
+TEST(CaptureGenerationTest, BothSidesGenerateTheirOwnCaptures) {
+    Board board;
+    board.setPiece({ 3, 2 }, man(Side::Black));
+    board.setPiece({ 4, 3 }, man(Side::Red));
+
+    expectMoves(generateCaptures(board, Side::Black), { step(3, 2, 5, 4) });
+    expectMoves(generateCaptures(board, Side::Red), { step(4, 3, 2, 1) });
+}
+
+TEST(CaptureValidationTest, DistinguishesLegalAndIllegalJumps) {
+    Board board;
+    board.setPiece({ 3, 2 }, man(Side::Black));
+    board.setPiece({ 4, 3 }, man(Side::Red));
+
+    EXPECT_TRUE(isCaptureMoveValid(board, Side::Black, step(3, 2, 5, 4)));
+    EXPECT_FALSE(isCaptureMoveValid(board, Side::Red, step(3, 2, 5, 4)));
+    EXPECT_FALSE(isCaptureMoveValid(board, Side::Black, step(3, 2, 4, 3)));
+    EXPECT_FALSE(isCaptureMoveValid(board, Side::Black, step(3, 2, 5, 2)));
+    EXPECT_FALSE(isCaptureMoveValid(board, Side::Black, step(3, 2, 6, 5)));
+    EXPECT_FALSE(isCaptureMoveValid(board, Side::Black, step(3, 2, 2, 3)));
+
+    Board emptyAdjacent;
+    emptyAdjacent.setPiece({ 3, 2 }, man(Side::Black));
+    EXPECT_FALSE(isCaptureMoveValid(emptyAdjacent, Side::Black, step(3, 2, 5, 4)));
+}
+
+TEST(MandatoryCaptureTest, CaptureExcludesAllOrdinaryMoves) {
+    Board board;
+    board.setPiece({ 3, 2 }, man(Side::Black));
+    board.setPiece({ 3, 6 }, man(Side::Black));
+    board.setPiece({ 4, 3 }, man(Side::Red));
+
+    EXPECT_FALSE(generateOrdinaryMoves(board, Side::Black).empty());
+    expectMoves(generateCaptures(board, Side::Black), { step(3, 2, 5, 4) });
+    expectMoves(generateLegalMoves(board, Side::Black), { step(3, 2, 5, 4) });
+
+    EXPECT_TRUE(isLegalMove(board, Side::Black, step(3, 2, 5, 4)));
+    EXPECT_FALSE(isLegalMove(board, Side::Black, step(3, 6, 4, 5)));
+    EXPECT_FALSE(isLegalMove(board, Side::Black, step(3, 2, 4, 1)));
+    EXPECT_FALSE(isLegalMove(board, Side::Black, step(3, 2, 5, 0)));
+}
+
+TEST(MandatoryCaptureTest, OrdinaryMovesAreLegalWhenNoCaptureExists) {
+    Board board;
+    board.setPiece({ 3, 6 }, man(Side::Black));
+
+    EXPECT_TRUE(generateCaptures(board, Side::Black).empty());
+    expectMoves(generateLegalMoves(board, Side::Black), { step(3, 6, 4, 5), step(3, 6, 4, 7) });
+    EXPECT_TRUE(isLegalMove(board, Side::Black, step(3, 6, 4, 5)));
+    EXPECT_TRUE(isLegalMove(board, Side::Black, step(3, 6, 4, 7)));
+    EXPECT_FALSE(isLegalMove(board, Side::Black, step(3, 6, 5, 4)));
+}
+
+TEST(MandatoryCaptureTest, StandardStartingPositionUsesOrdinaryMovesForBothSides) {
+    const Board board = Board::startingPosition();
+
+    EXPECT_TRUE(generateCaptures(board, Side::Black).empty());
+    EXPECT_TRUE(generateCaptures(board, Side::Red).empty());
+    EXPECT_EQ(generateLegalMoves(board, Side::Black), generateOrdinaryMoves(board, Side::Black));
+    EXPECT_EQ(generateLegalMoves(board, Side::Red), generateOrdinaryMoves(board, Side::Red));
+}
+
+TEST(MandatoryCaptureTest, AllAvailableCapturesAreLegal) {
+    Board board;
+    board.setPiece({ 3, 2 }, man(Side::Black));
+    board.setPiece({ 1, 2 }, man(Side::Black));
+    board.setPiece({ 4, 3 }, man(Side::Red));
+    board.setPiece({ 2, 3 }, man(Side::Red));
+
+    expectMoves(generateLegalMoves(board, Side::Black), { step(3, 2, 5, 4), step(1, 2, 3, 4) });
+    EXPECT_TRUE(isLegalMove(board, Side::Black, step(3, 2, 5, 4)));
+    EXPECT_TRUE(isLegalMove(board, Side::Black, step(1, 2, 3, 4)));
+    EXPECT_FALSE(isLegalMove(board, Side::Black, step(3, 2, 4, 1)));
+}
+
+TEST(MandatoryCaptureTest, CaptureIsMandatoryOnlyForTheSideThatHasOne) {
+    Board board;
+    board.setPiece({ 3, 2 }, man(Side::Black));
+    board.setPiece({ 2, 1 }, man(Side::Black));
+    board.setPiece({ 4, 3 }, man(Side::Red));
+
+    expectMoves(generateLegalMoves(board, Side::Black), { step(3, 2, 5, 4) });
+    EXPECT_FALSE(isLegalMove(board, Side::Black, step(2, 1, 3, 0)));
+
+    EXPECT_TRUE(generateCaptures(board, Side::Red).empty());
+    expectMoves(generateLegalMoves(board, Side::Red), { step(4, 3, 3, 4) });
+    EXPECT_TRUE(isLegalMove(board, Side::Red, step(4, 3, 3, 4)));
+    EXPECT_FALSE(isLegalMove(board, Side::Red, step(4, 3, 2, 1)));
+}
+
+TEST(MoveApplyTest, CaptureRemovesJumpedPieceAndLeavesOriginalBoardUnchanged) {
+    Board board;
+    board.setPiece({ 3, 2 }, man(Side::Black));
+    board.setPiece({ 4, 3 }, man(Side::Red));
+    board.setPiece({ 0, 1 }, man(Side::Red));
+    const Board before = board;
+
+    const Board after = applyMove(board, step(3, 2, 5, 4));
+
+    EXPECT_FALSE(after.pieceAt({ 3, 2 }).has_value());
+    EXPECT_FALSE(after.pieceAt({ 4, 3 }).has_value());
+    ASSERT_TRUE(after.pieceAt({ 5, 4 }).has_value());
+    EXPECT_EQ(*after.pieceAt({ 5, 4 }), man(Side::Black));
+    ASSERT_TRUE(after.pieceAt({ 0, 1 }).has_value());
+    EXPECT_EQ(*after.pieceAt({ 0, 1 }), man(Side::Red));
+    EXPECT_EQ(after.countPieces(Side::Black), 1);
+    EXPECT_EQ(after.countPieces(Side::Red), 1);
+    EXPECT_EQ(board, before);
+}
+
+TEST(MoveApplyTest, KingCaptureRemovesJumpedPiece) {
+    Board board;
+    board.setPiece({ 3, 2 }, king(Side::Black));
+    board.setPiece({ 2, 3 }, man(Side::Red));
+
+    const Board after = applyMove(board, step(3, 2, 1, 4));
+
+    EXPECT_FALSE(after.pieceAt({ 3, 2 }).has_value());
+    EXPECT_FALSE(after.pieceAt({ 2, 3 }).has_value());
+    ASSERT_TRUE(after.pieceAt({ 1, 4 }).has_value());
+    EXPECT_EQ(*after.pieceAt({ 1, 4 }), king(Side::Black));
+    EXPECT_EQ(after.countPieces(Side::Red), 0);
+}
+
+TEST(MoveApplyTest, BlackManIsCrownedAfterCapturingOnRedBackRank) {
+    Board board;
+    board.setPiece({ 5, 2 }, man(Side::Black));
+    board.setPiece({ 6, 3 }, man(Side::Red));
+    const Move move = step(5, 2, 7, 4);
+    ASSERT_TRUE(isCaptureMoveValid(board, Side::Black, move)) << move;
+
+    const Board after = applyMove(board, move);
+
+    EXPECT_FALSE(after.pieceAt({ 5, 2 }).has_value());
+    EXPECT_FALSE(after.pieceAt({ 6, 3 }).has_value());
+    ASSERT_TRUE(after.pieceAt({ 7, 4 }).has_value());
+    EXPECT_EQ(*after.pieceAt({ 7, 4 }), king(Side::Black));
+    EXPECT_EQ(after.countPieces(Side::Red), 0);
+}
+
+TEST(MoveApplyTest, RedManIsCrownedAfterCapturingOnBlackBackRank) {
+    Board board;
+    board.setPiece({ 2, 3 }, man(Side::Red));
+    board.setPiece({ 1, 2 }, man(Side::Black));
+    const Move move = step(2, 3, 0, 1);
+    ASSERT_TRUE(isCaptureMoveValid(board, Side::Red, move)) << move;
+
+    const Board after = applyMove(board, move);
+
+    EXPECT_FALSE(after.pieceAt({ 2, 3 }).has_value());
+    EXPECT_FALSE(after.pieceAt({ 1, 2 }).has_value());
+    ASSERT_TRUE(after.pieceAt({ 0, 1 }).has_value());
+    EXPECT_EQ(*after.pieceAt({ 0, 1 }), king(Side::Red));
+    EXPECT_EQ(after.countPieces(Side::Black), 0);
 }
 
 }  // namespace
