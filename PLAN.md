@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1–3.3 and 4.1 complete, plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Step 4.2 (alpha-beta, move ordering, positional evaluation).
+**Status:** Steps 1.1–3.3 and 4.1–4.2 complete, plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Step 4.3 (iterative deepening and difficulty levels).
 
 ## Phase 1 — Project foundation
 
@@ -120,7 +120,7 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 **Verify:** AI returns legal moves for a set of known positions.
 
-### Step 4.2: Alpha-beta, move ordering, and evaluation
+### Step 4.2: Alpha-beta, move ordering, and evaluation (complete)
 - Add alpha-beta pruning and move ordering.
 - Add positional evaluation: piece advancement and promotion potential, mobility, and center control.
 
