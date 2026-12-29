@@ -8,9 +8,7 @@
 namespace checkers {
 
 inline constexpr int kBoardSize = 8;
-
 enum class Side : std::uint8_t { Red, Black };
-
 enum class PieceType : std::uint8_t { Man, King };
 
 struct Piece {
@@ -52,7 +50,6 @@ constexpr bool isPlayableSquare(Square square) noexcept {
 }
 
 class Board {
-
 public:
     Board() = default;
 

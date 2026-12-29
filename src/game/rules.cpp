@@ -28,6 +28,19 @@ bool isEmptyPlayableSquare(const Board& board, Square square) {
     return isPlayableSquare(square) && !board.pieceAt(square).has_value();
 }
 
+template <typename Callback>
+void forEachPiece(const Board& board, Side side, Callback&& callback) {
+    for (int row = 0; row < kBoardSize; ++row) {
+        for (int col = 0; col < kBoardSize; ++col) {
+            const Square square{ row, col };
+            const auto piece = board.pieceAt(square);
+            if (piece.has_value() && piece->side == side) {
+                callback(square, *piece);
+            }
+        }
+    }
+}
+
 void addJumpIfValid(std::vector<Jump>& jumps, const Board& board, Side side, Square from,
                     Square to) {
     if (!isPlayableSquare(to) || board.pieceAt(to).has_value()) {
@@ -128,16 +141,9 @@ void appendOrdinaryMoves(std::vector<Move>& moves, const Board& board, Side side
 std::vector<Move> generateOrdinaryMoves(const Board& board, Side side) {
     std::vector<Move> moves;
 
-    for (int row = 0; row < kBoardSize; ++row) {
-        for (int col = 0; col < kBoardSize; ++col) {
-            const Square from{ row, col };
-            const auto piece = board.pieceAt(from);
-            if (!piece.has_value() || piece->side != side) {
-                continue;
-            }
-            appendOrdinaryMoves(moves, board, side, from, *piece);
-        }
-    }
+    forEachPiece(board, side, [&](Square from, const Piece& piece) {
+        appendOrdinaryMoves(moves, board, side, from, piece);
+    });
     return moves;
 }
 
@@ -163,18 +169,10 @@ std::vector<Move> generateCaptureSequences(const Board& board, Side side, Square
 std::vector<Move> generateCaptures(const Board& board, Side side) {
     std::vector<Move> captures;
 
-    for (int row = 0; row < kBoardSize; ++row) {
-        for (int col = 0; col < kBoardSize; ++col) {
-            const Square from{ row, col };
-            const auto piece = board.pieceAt(from);
-            if (!piece.has_value() || piece->side != side) {
-                continue;
-            }
-
-            const std::vector<Move> sequences = generateCaptureSequences(board, side, from);
-            captures.insert(captures.end(), sequences.begin(), sequences.end());
-        }
-    }
+    forEachPiece(board, side, [&](Square from, const Piece&) {
+        const std::vector<Move> sequences = generateCaptureSequences(board, side, from);
+        captures.insert(captures.end(), sequences.begin(), sequences.end());
+    });
     return captures;
 }
 
@@ -192,7 +190,7 @@ bool isLegalMove(const Board& board, Side side, const Move& move) {
 }
 
 Board applyMove(const Board& board, const Move& move) {
-    const bool isCapture = !move.captured.empty();
+    const bool isCapture = move.isCapture();
     if (move.landings.empty() || (isCapture && move.captured.size() != move.landings.size()) ||
         (!isCapture && move.landings.size() != 1)) {
         assert(false && "applyMove requires a complete move shape");
