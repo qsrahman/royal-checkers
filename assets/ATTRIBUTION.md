@@ -9,7 +9,7 @@ Every asset in this repository, its source, and its license.
 | `sounds/promotion.wav` | Synthesized by `tools/make_sounds.py` | CC0 1.0 |
 | `sounds/game_end.wav` | Synthesized by `tools/make_sounds.py` | CC0 1.0 |
 
-| `icon/RoyalCheckers.icns` | Drawn by `tools/make_icon.py` (needs Pillow and `iconutil`) | CC0 1.0 |
+| `icon/RoyalCheckers.icon`, `icon/Assets.car`, `icon/RoyalCheckers.icns` | Drawn by `tools/make_icon.py` (needs Pillow and Xcode's `actool`); the `.icon` is the source, the other two are compiled from it | CC0 1.0 |
 
 The sounds are generated from sine waves and filtered noise, not recorded or taken from any
 third-party library, so there is nothing to credit and no restriction on their use. They are

@@ -100,8 +100,10 @@ set_source_files_properties(${ROYAL_CHECKERS_SOUNDS} PROPERTIES MACOSX_PACKAGE_L
 
 set_source_files_properties(src/ui/sound_player.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 
-# The icon goes to Contents/Resources like the sounds.
-set(ROYAL_CHECKERS_ICON assets/icon/RoyalCheckers.icns)
+# The icon goes to Contents/Resources like the sounds: Assets.car holds the layered icon that
+# macOS 26 and later draw at full size, and the .icns is the fallback for older releases. Both are
+# compiled by tools/make_icon.py and committed, so building needs no Xcode-only tools.
+set(ROYAL_CHECKERS_ICON assets/icon/RoyalCheckers.icns assets/icon/Assets.car)
 set_source_files_properties(${ROYAL_CHECKERS_ICON} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
 
 add_executable(royal_checkers

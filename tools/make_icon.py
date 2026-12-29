@@ -1,131 +1,147 @@
 #!/usr/bin/env python3
-"""Draws the application icon and writes assets/icon/RoyalCheckers.icns.
+"""Draws the application icon and compiles it for macOS.
 
-The icon is drawn here from basic shapes (a walnut tile, a maple-and-walnut checker corner, and a
-red king), so it is original work dedicated to the public domain (CC0 1.0). Needs Pillow
-(`python3 -m pip install pillow`) and macOS's `iconutil`. Output is deterministic.
+Writes assets/icon/RoyalCheckers.icon (an Icon Composer document: a full-bleed checkerboard layer
+and a red crowned piece layer, which macOS masks, shades and lights itself) and compiles it with
+Xcode's `actool` into assets/icon/Assets.car (used by macOS 26 and later) and
+assets/icon/RoyalCheckers.icns (the fallback for older releases). The compiled files are
+committed so building the app needs only the Command Line Tools, not Xcode.
 
-Usage: python3 tools/make_icon.py [output.icns]   (default: assets/icon/RoyalCheckers.icns)
+The icon is drawn here from basic shapes, so it is original work dedicated to the public domain
+(CC0 1.0). Needs Pillow (`python3 -m pip install pillow`) and Xcode. Output is deterministic.
+
+Usage: python3 tools/make_icon.py
 """
+import json
 import math
+import shutil
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 SIZE = 1024
-SCALE = 3  # drawn 3x larger, then reduced, for smooth edges
+SCALE = 2  # drawn at twice the size, then reduced, for smooth edges
+NAME = "RoyalCheckers"
+OUT = Path(__file__).resolve().parent.parent / "assets" / "icon"
 
 
 def lerp(a, b, t):
     return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(3))
 
 
-def rounded_mask(size, radius):
-    mask = Image.new("L", (size, size), 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, size - 1, size - 1), radius, fill=255)
-    return mask
-
-
-def gradient_disc(image, cx, cy, radius, light, dark, highlight=(-0.3, -0.35)):
-    """A disc shaded like turned wood: light toward the upper left, dark at the rim."""
+def board_layer():
+    """A full-bleed maple and walnut board. macOS rounds the corners, so none are drawn."""
+    s = SIZE * SCALE
+    image = Image.new("RGB", (s, s))
     draw = ImageDraw.Draw(image)
-    steps = 90
+    cells = 4
+    cell = s // cells
+    for row in range(cells):
+        for col in range(cells):
+            light = (row + col) % 2 == 0
+            top, bottom = ((0xF2, 0xD6, 0x9E), (0xE0, 0xBC, 0x78)) if light else (
+                (0x6D, 0x3F, 0x24), (0x52, 0x2D, 0x19))
+            for y in range(cell):
+                draw.line((col * cell, row * cell + y, (col + 1) * cell, row * cell + y),
+                          fill=lerp(top, bottom, y / cell))
+    # The mask is the share of the board kept: 100% at the centre, about 72% at the edges.
+    vignette = Image.new("L", (s, s), 0)
+    vdraw = ImageDraw.Draw(vignette)
+    for i in range(60):
+        r = s * (0.95 - i * 0.008)
+        vdraw.ellipse((s / 2 - r, s / 2 - r, s / 2 + r, s / 2 + r), fill=int(185 + i * 1.2))
+    vignette = vignette.filter(ImageFilter.GaussianBlur(s * 0.03))
+    image = Image.composite(image, Image.new("RGB", (s, s), (0x12, 0x09, 0x04)), vignette)
+    return image.resize((SIZE, SIZE), Image.LANCZOS).convert("RGBA")
+
+
+def piece_layer():
+    """The red crowned piece on a transparent background, centred in the safe area."""
+    s = SIZE * SCALE
+    unit = s / 1024
+    image = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    cx, cy = s / 2, s / 2
+    radius = 300 * unit
+
+    # Turned-wood body: a radial gradient lit from the upper left.
+    body = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    bdraw = ImageDraw.Draw(body)
+    light, dark = (0xCF, 0x45, 0x38), (0x6E, 0x15, 0x10)
+    steps = 120
     for i in range(steps):
         t = i / (steps - 1)
         r = radius * (1 - t)
-        ox = cx + highlight[0] * radius * t
-        oy = cy + highlight[1] * radius * t
-        draw.ellipse((ox - r, oy - r, ox + r, oy + r), fill=lerp(dark, light, t ** 0.8))
+        ox, oy = cx - 0.32 * radius * t, cy - 0.36 * radius * t
+        bdraw.ellipse((ox - r, oy - r, ox + r, oy + r), fill=lerp(dark, light, t ** 0.8) + (255,))
+    mask = Image.new("L", (s, s), 0)
+    ImageDraw.Draw(mask).ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=255)
+    image.paste(body, (0, 0), mask)
 
-
-def draw_icon():
-    s = SIZE * SCALE
-    unit = s / 1024
-    base = Image.new("RGB", (s, s), (0x2F, 0x1A, 0x0E))
-    draw = ImageDraw.Draw(base)
-
-    # Walnut tile with a subtle diagonal sheen.
-    for y in range(s):
-        draw.line((0, y, s, y), fill=lerp((0x6D, 0x3F, 0x24), (0x2F, 0x1A, 0x0E), y / s))
-
-    # A checkerboard corner in maple and walnut behind the piece.
-    board = 4
-    cell = 256 * unit
-    for row in range(board):
-        for col in range(board):
-            x0, y0 = col * cell, row * cell
-            if (row + col) % 2 == 0:
-                draw.rectangle((x0, y0, x0 + cell, y0 + cell), fill=(0xD9, 0xB5, 0x74))
-            else:
-                draw.rectangle((x0, y0, x0 + cell, y0 + cell), fill=(0x57, 0x30, 0x1B))
-    # Darken toward the bottom so the piece stands out.
-    shade = Image.new("L", (s, s))
-    shade_draw = ImageDraw.Draw(shade)
-    for y in range(s):
-        shade_draw.line((0, y, s, y), fill=int(150 * (y / s) ** 1.2))
-    base = Image.composite(Image.new("RGB", (s, s), (0x1C, 0x0F, 0x08)), base, shade)
-
-    cx, cy = s / 2, s * 0.52
-    radius = 330 * unit
-
-    # Shadow, then the red piece with its rings.
-    shadow = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    ImageDraw.Draw(shadow).ellipse((cx - radius, cy - radius + 36 * unit, cx + radius, cy + radius + 36 * unit),
-                                   fill=(0, 0, 0, 120))
-    base = Image.alpha_composite(base.convert("RGBA"), shadow).convert("RGB")
-    gradient_disc(base, cx, cy, radius, (0xC9, 0x3E, 0x33), (0x6E, 0x15, 0x10))
-    draw = ImageDraw.Draw(base)
-    for r_frac, colour, width in ((0.83, (255, 255, 255), 5), (0.58, (0, 0, 0), 5)):
-        r = radius * r_frac
+    draw = ImageDraw.Draw(image)
+    for frac, colour, width in ((0.84, (255, 255, 255, 230), 5), (0.60, (0, 0, 0, 150), 5)):
+        r = radius * frac
         draw.ellipse((cx - r, cy - r, cx + r, cy + r), outline=colour, width=int(width * unit))
-    # Dotted rim: the Red piece's mark in the game.
-    rim = radius * 0.93
+    rim = radius * 0.93  # dotted rim: the Red piece's mark in the game
     for i in range(48):
         a = 2 * math.pi * i / 48
-        dx, dy = cx + rim * math.cos(a), cy + rim * math.sin(a)
-        d = 6 * unit
-        draw.ellipse((dx - d, dy - d, dx + d, dy + d), fill=(255, 235, 215))
+        x, y, d = cx + rim * math.cos(a), cy + rim * math.sin(a), 6 * unit
+        draw.ellipse((x - d, y - d, x + d, y + d), fill=(255, 235, 215, 255))
 
-    # Gold crown on the piece.
     def pt(x, y):
         return (cx + x * unit, cy + y * unit)
 
-    crown = [pt(-190, 110), pt(-210, -110), pt(-100, -20), pt(0, -150), pt(100, -20),
-             pt(210, -110), pt(190, 110)]
-    draw.polygon(crown, fill=(0xF0, 0xD7, 0x9C), outline=(0xB0, 0x86, 0x32))
-    draw.line(crown + [crown[0]], fill=(0xB0, 0x86, 0x32), width=int(9 * unit), joint="curve")
-    for x in (-210, 0, 210):
-        y = -110 if x else -150
+    crown = [pt(-185, 105), pt(-205, -105), pt(-98, -18), pt(0, -145), pt(98, -18),
+             pt(205, -105), pt(185, 105)]
+    gold, edge = (0xF0, 0xD7, 0x9C, 255), (0xB0, 0x86, 0x32, 255)
+    draw.polygon(crown, fill=gold)
+    draw.line(crown + [crown[0]], fill=edge, width=int(9 * unit), joint="curve")
+    for x in (-205, 0, 205):
+        y = -105 if x else -145
         r = 20 * unit
         draw.ellipse((cx + x * unit - r, cy + y * unit - r, cx + x * unit + r, cy + y * unit + r),
-                     fill=(0xFF, 0xE9, 0xB0), outline=(0xB0, 0x86, 0x32), width=int(5 * unit))
+                     fill=(0xFF, 0xE9, 0xB0, 255), outline=edge, width=int(5 * unit))
+    return image.resize((SIZE, SIZE), Image.LANCZOS)
 
-    # Rounded-square tile with a transparent margin, as macOS icons have.
-    icon = base.resize((SIZE, SIZE), Image.LANCZOS).convert("RGBA")
-    margin = 40
-    tile = icon.resize((SIZE - 2 * margin, SIZE - 2 * margin), Image.LANCZOS)
-    mask = rounded_mask((SIZE - 2 * margin) * SCALE, 185 * SCALE).resize(tile.size, Image.LANCZOS)
-    out = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
-    out.paste(tile, (margin, margin), mask)
-    return out
+
+def write_icon_document(directory):
+    assets = directory / "Assets"
+    if directory.exists():
+        shutil.rmtree(directory)
+    assets.mkdir(parents=True)
+    board_layer().save(assets / "board.png")
+    piece_layer().save(assets / "piece.png")
+    document = {
+        "fill": {"solid": "srgb:0.32157,0.17647,0.09804,1.00000"},
+        # Topmost group first: the piece sits over the board.
+        "groups": [
+            {"layers": [{"image-name": "piece.png", "name": "piece", "glass": False}],
+             "shadow": {"kind": "neutral", "opacity": 0.55},
+             "translucency": {"enabled": False, "value": 0.5}},
+            {"layers": [{"image-name": "board.png", "name": "board", "glass": False}],
+             "shadow": {"kind": "none", "opacity": 0.0}},
+        ],
+        "supported-platforms": {"squares": ["macOS"]},
+    }
+    (directory / "icon.json").write_text(json.dumps(document, indent=2) + "\n")
 
 
 def main():
-    target = Path(sys.argv[1] if len(sys.argv) > 1 else "assets/icon/RoyalCheckers.icns")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    master = draw_icon()
+    icon_dir = OUT / f"{NAME}.icon"
+    write_icon_document(icon_dir)
     with tempfile.TemporaryDirectory() as tmp:
-        iconset = Path(tmp) / "RoyalCheckers.iconset"
-        iconset.mkdir()
-        for base_size in (16, 32, 128, 256, 512):
-            master.resize((base_size, base_size), Image.LANCZOS).save(iconset / f"icon_{base_size}x{base_size}.png")
-            master.resize((base_size * 2, base_size * 2), Image.LANCZOS).save(
-                iconset / f"icon_{base_size}x{base_size}@2x.png")
-        subprocess.run(["iconutil", "-c", "icns", str(iconset), "-o", str(target)], check=True)
-    print(f"wrote {target}")
+        subprocess.run(
+            ["xcrun", "actool", str(icon_dir), "--compile", tmp, "--output-format",
+             "human-readable-text", "--notices", "--warnings", "--errors",
+             "--output-partial-info-plist", f"{tmp}/partial.plist", "--app-icon", NAME,
+             "--include-all-app-icons", "--enable-on-demand-resources", "NO",
+             "--development-region", "en", "--target-device", "mac",
+             "--minimum-deployment-target", "26.0", "--platform", "macosx"],
+            check=True)
+        for produced in ("Assets.car", f"{NAME}.icns"):
+            shutil.copy(Path(tmp) / produced, OUT / produced)
+    print(f"wrote {icon_dir}, {OUT / 'Assets.car'}, {OUT / (NAME + '.icns')}")
 
 
 if __name__ == "__main__":
