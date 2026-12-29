@@ -5,6 +5,7 @@
 #include "game/game.h"
 #include "ui/board_panel.h"
 #include "ui/move_selector.h"
+#include "ui/sidebar_panel.h"
 
 namespace checkers {
 
@@ -14,11 +15,16 @@ public:
 
 private:
     void OnSquareClicked(Square square);
+    void OnUndo();
+    void OnRedo();
+    void StartNewGame();
     void RefreshView();
+    wxString StatusText(const BoardHighlights& highlights) const;
 
     Game game_;
     MoveSelector selector_;
     BoardPanel* boardPanel_;
+    SidebarPanel* sidebar_;
 };
 
 }  // namespace checkers

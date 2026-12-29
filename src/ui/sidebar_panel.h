@@ -1,0 +1,67 @@
+#pragma once
+
+#include <wx/wx.h>
+
+#include <functional>
+#include <optional>
+#include <utility>
+#include <vector>
+
+#include "game/board.h"
+
+namespace checkers {
+
+// Everything the sidebar displays. The owner derives it from the game.
+struct SidebarState {
+    wxString status;
+    // The side whose turn it is, or nullopt once the game is over.
+    std::optional<Side> activeSide;
+    int blackCaptured = 0;
+    int redCaptured = 0;
+    std::vector<wxString> history;
+    bool canUndo = false;
+    bool canRedo = false;
+};
+
+// Player names, turn status, captured counts, move history, and game controls. It holds no
+// game state; user actions are reported through the handlers.
+class SidebarPanel : public wxPanel {
+public:
+    explicit SidebarPanel(wxWindow* parent);
+
+    void SetState(const SidebarState& state);
+    // Never empty: falls back to the side's color name.
+    wxString PlayerName(Side side) const;
+
+    void SetNewGameHandler(std::function<void()> handler) { onNewGame_ = std::move(handler); }
+    void SetRestartHandler(std::function<void()> handler) { onRestart_ = std::move(handler); }
+    void SetUndoHandler(std::function<void()> handler) { onUndo_ = std::move(handler); }
+    void SetRedoHandler(std::function<void()> handler) { onRedo_ = std::move(handler); }
+    void SetNamesChangedHandler(std::function<void()> handler) {
+        onNamesChanged_ = std::move(handler);
+    }
+
+private:
+    struct PlayerRow {
+        wxStaticText* marker = nullptr;
+        wxTextCtrl* name = nullptr;
+        wxStaticText* captured = nullptr;
+    };
+
+    wxSizer* BuildPlayerRow(PlayerRow& row, const wxString& colorName, const wxString& defaultName);
+
+    PlayerRow black_;
+    PlayerRow red_;
+    wxStaticText* status_ = nullptr;
+    wxListBox* history_ = nullptr;
+    wxButton* undoButton_ = nullptr;
+    wxButton* redoButton_ = nullptr;
+
+    std::function<void()> onNewGame_;
+    std::function<void()> onRestart_;
+    std::function<void()> onUndo_;
+    std::function<void()> onRedo_;
+    std::function<void()> onNamesChanged_;
+};
+
+}  // namespace checkers

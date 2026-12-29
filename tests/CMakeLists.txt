@@ -2,6 +2,7 @@ add_executable(royal_checkers_tests
     board_layout_tests.cpp
     board_tests.cpp
     game_tests.cpp
+    game_text_tests.cpp
     move_selector_tests.cpp
     rules_tests.cpp
 )

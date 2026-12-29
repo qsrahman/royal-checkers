@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1–3.2 complete (window resizing not exercised manually). Next: Step 3.3 (sidebar, local two-player, undo/redo).
+**Status:** Steps 1.1–3.3 complete (full games to a win or draw and window resizing were not played through by hand; engine coverage is in the unit tests). Next: Step 4.1 (AI search baseline).
 
 ## Phase 1 — Project foundation
 
@@ -102,7 +102,7 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 **Verify:** Play legal and illegal move scenarios manually and cover selection logic with wx-free unit tests where practical.
 
-### Step 3.3: Sidebar, local two-player, and undo/redo
+### Step 3.3: Sidebar, local two-player, and undo/redo (complete)
 - Add editable player names, side-to-move status, captured-piece summary, and move history.
 - Add New Game, Restart, and Undo/Redo controls using complete-turn semantics.
 - Complete local two-player games through win/draw.

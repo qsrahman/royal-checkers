@@ -38,6 +38,7 @@ target_compile_features(royal_checkers_game PUBLIC cxx_std_17)
 target_compile_options(royal_checkers_game PRIVATE ${ROYAL_CHECKERS_WARNING_OPTIONS})
 
 add_library(royal_checkers_ui_logic STATIC
+    src/ui/game_text.cpp
     src/ui/move_selector.cpp
 )
 
@@ -49,6 +50,7 @@ add_executable(royal_checkers
     src/main.cpp
     src/ui/board_panel.cpp
     src/ui/main_frame.cpp
+    src/ui/sidebar_panel.cpp
 )
 
 target_link_libraries(royal_checkers PRIVATE royal_checkers_ui_logic ${wxWidgets_LIBRARIES})
