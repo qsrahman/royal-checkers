@@ -1,11 +1,43 @@
 #include "storage/file_io.h"
 
+#include <fcntl.h>
+#include <unistd.h>
+#include <cerrno>
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
 #include <system_error>
 
 namespace checkers {
+
+namespace {
+
+// Writes the text and forces it to disk, so a power cut after the rename that follows cannot leave
+// a renamed but empty file. std::ofstream cannot flush to the device, hence the POSIX calls.
+bool writeAndSync(const std::filesystem::path& path, const std::string& text) {
+    const int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd < 0) {
+        return false;
+    }
+    bool ok = true;
+    for (std::size_t done = 0; ok && done < text.size();) {
+        const ssize_t written = ::write(fd, text.data() + done, text.size() - done);
+        if (written >= 0) {
+            done += static_cast<std::size_t>(written);
+        } else if (errno != EINTR) {
+            ok = false;
+        }
+    }
+#ifdef F_FULLFSYNC
+    // On macOS plain fsync leaves the data in the drive's own cache.
+    ok = ok && (::fcntl(fd, F_FULLFSYNC) != -1 || ::fsync(fd) == 0);
+#else
+    ok = ok && ::fsync(fd) == 0;
+#endif
+    return ::close(fd) == 0 && ok;
+}
+
+}  // namespace
 
 std::optional<std::string> writeFileAtomically(const std::filesystem::path& path,
                                                const std::string& text) {
@@ -22,15 +54,9 @@ std::optional<std::string> writeFileAtomically(const std::filesystem::path& path
 
     std::filesystem::path temporary = path;
     temporary += ".tmp";
-    {
-        std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
-        out << text;
-        out.flush();
-        if (!out) {
-            out.close();
-            std::filesystem::remove(temporary, error);
-            return "could not write " + temporary.string();
-        }
+    if (!writeAndSync(temporary, text)) {
+        std::filesystem::remove(temporary, error);
+        return "could not write " + temporary.string();
     }
     std::filesystem::rename(temporary, path, error);
     if (error) {

@@ -1,5 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <set>
+#include <utility>
+#include <vector>
+
 #include "ui/board_layout.h"
 
 namespace checkers {
@@ -77,31 +81,105 @@ TEST(BoardLayoutTest, SquareAtRejectsFrameAndOutsidePixels) {
     EXPECT_TRUE(layout.squareAt(24.0 + 511.9, 24.0 + 511.9).has_value());
 }
 
-TEST(MoveCursorTest, StepsOneSquareInEachDirection) {
-    const Square middle{ 3, 4 };
-    EXPECT_EQ(moveCursor(middle, CursorDirection::Up, false), (Square{ 2, 4 }));
-    EXPECT_EQ(moveCursor(middle, CursorDirection::Down, false), (Square{ 4, 4 }));
-    EXPECT_EQ(moveCursor(middle, CursorDirection::Left, false), (Square{ 3, 3 }));
-    EXPECT_EQ(moveCursor(middle, CursorDirection::Right, false), (Square{ 3, 5 }));
-}
+constexpr CursorDirection kAllDirections[] = { CursorDirection::Up, CursorDirection::Down,
+                                               CursorDirection::Left, CursorDirection::Right };
 
-TEST(MoveCursorTest, StaysOnTheBoardAtEveryEdge) {
-    for (const bool flipped : { false, true }) {
-        for (int i = 0; i < kBoardSize; ++i) {
-            for (const CursorDirection direction :
-                 { CursorDirection::Up, CursorDirection::Down, CursorDirection::Left,
-                   CursorDirection::Right }) {
-                for (const Square start :
-                     { Square{ 0, i }, Square{ 7, i }, Square{ i, 0 }, Square{ i, 7 } }) {
-                    const Square next = moveCursor(start, direction, flipped);
-                    EXPECT_TRUE(isOnBoard(next));
-                }
+std::vector<Square> playableSquares() {
+    std::vector<Square> squares;
+    for (int row = 0; row < kBoardSize; ++row) {
+        for (int col = 0; col < kBoardSize; ++col) {
+            if (isPlayableSquare(Square{ row, col })) {
+                squares.push_back(Square{ row, col });
             }
         }
     }
-    EXPECT_EQ(moveCursor(Square{ 0, 0 }, CursorDirection::Up, false), (Square{ 0, 0 }));
-    EXPECT_EQ(moveCursor(Square{ 7, 7 }, CursorDirection::Right, false), (Square{ 7, 7 }));
-    EXPECT_EQ(moveCursor(Square{ 7, 7 }, CursorDirection::Up, true), (Square{ 7, 7 }));
+    return squares;
+}
+
+TEST(MoveCursorTest, SidewaysMovesTwoColumnsAlongTheRow) {
+    const KeyboardCursor start = makeCursor(Square{ 5, 2 }, false);
+    EXPECT_EQ(moveCursor(start, CursorDirection::Left, false).square, (Square{ 5, 0 }));
+    EXPECT_EQ(moveCursor(start, CursorDirection::Right, false).square, (Square{ 5, 4 }));
+    // Mirrored board: screen-left is a higher column.
+    const KeyboardCursor flipped = makeCursor(Square{ 2, 5 }, true);
+    EXPECT_EQ(moveCursor(flipped, CursorDirection::Left, true).square, (Square{ 2, 7 }));
+    EXPECT_EQ(moveCursor(flipped, CursorDirection::Right, true).square, (Square{ 2, 3 }));
+}
+
+TEST(MoveCursorTest, VerticalMovesOneRowToTheNearestPlayableSquare) {
+    const KeyboardCursor start = makeCursor(Square{ 5, 2 }, false);
+    // The square straight above is light, so the one to the right is taken.
+    EXPECT_EQ(moveCursor(start, CursorDirection::Up, false).square, (Square{ 4, 3 }));
+    EXPECT_EQ(moveCursor(start, CursorDirection::Down, false).square, (Square{ 6, 3 }));
+    // At the right-hand edge the left neighbour is the only choice.
+    const KeyboardCursor edge = makeCursor(Square{ 5, 6 }, false);
+    EXPECT_EQ(moveCursor(edge, CursorDirection::Up, false).square, (Square{ 4, 7 }));
+    const KeyboardCursor corner = makeCursor(Square{ 4, 7 }, false);
+    EXPECT_EQ(moveCursor(corner, CursorDirection::Up, false).square, (Square{ 3, 6 }));
+}
+
+TEST(MoveCursorTest, GoingBackReturnsToTheSquareYouLeft) {
+    for (const bool flipped : { false, true }) {
+        for (const Square square : playableSquares()) {
+            const KeyboardCursor start = makeCursor(square, flipped);
+            for (const auto [there, back] :
+                 { std::pair{ CursorDirection::Up, CursorDirection::Down },
+                   std::pair{ CursorDirection::Down, CursorDirection::Up } }) {
+                const KeyboardCursor moved = moveCursor(start, there, flipped);
+                if (moved.square == start.square) {
+                    continue;  // At the edge.
+                }
+                EXPECT_EQ(moveCursor(moved, back, flipped).square, start.square)
+                    << square.row << "," << square.col << " flipped=" << flipped;
+            }
+        }
+    }
+}
+
+TEST(MoveCursorTest, AlwaysStaysOnAPlayableSquare) {
+    for (const bool flipped : { false, true }) {
+        for (const Square square : playableSquares()) {
+            for (const CursorDirection direction : kAllDirections) {
+                const KeyboardCursor next =
+                    moveCursor(makeCursor(square, flipped), direction, flipped);
+                EXPECT_TRUE(isOnBoard(next.square));
+                EXPECT_TRUE(isPlayableSquare(next.square));
+            }
+        }
+    }
+}
+
+TEST(MoveCursorTest, StaysPutAtEveryEdge) {
+    EXPECT_EQ(moveCursor(makeCursor(Square{ 0, 1 }, false), CursorDirection::Up, false).square,
+              (Square{ 0, 1 }));
+    EXPECT_EQ(moveCursor(makeCursor(Square{ 7, 0 }, false), CursorDirection::Down, false).square,
+              (Square{ 7, 0 }));
+    EXPECT_EQ(moveCursor(makeCursor(Square{ 5, 0 }, false), CursorDirection::Left, false).square,
+              (Square{ 5, 0 }));
+    EXPECT_EQ(moveCursor(makeCursor(Square{ 4, 7 }, false), CursorDirection::Right, false).square,
+              (Square{ 4, 7 }));
+    EXPECT_EQ(moveCursor(makeCursor(Square{ 7, 0 }, true), CursorDirection::Up, true).square,
+              (Square{ 7, 0 }));
+}
+
+// Every playable square can be reached, from the starting square, whichever side is at the bottom.
+TEST(MoveCursorTest, EverySquareIsReachableFromTheStart) {
+    for (const bool flipped : { false, true }) {
+        const Square start = flipped ? Square{ 2, 7 } : Square{ 5, 0 };
+        std::set<std::pair<int, int>> seen{ { start.row, start.col } };
+        std::vector<KeyboardCursor> frontier{ makeCursor(start, flipped) };
+        while (!frontier.empty()) {
+            const KeyboardCursor current = frontier.back();
+            frontier.pop_back();
+            for (const CursorDirection direction : kAllDirections) {
+                const KeyboardCursor next = moveCursor(current, direction, flipped);
+                if (seen.insert({ next.square.row, next.square.col }).second) {
+                    frontier.push_back(next);
+                }
+            }
+        }
+        EXPECT_EQ(seen.size(), 32u) << "flipped=" << flipped;
+    }
 }
 
 // What matters is what the player sees: an arrow key moves the cursor that way on screen,
@@ -109,23 +187,22 @@ TEST(MoveCursorTest, StaysOnTheBoardAtEveryEdge) {
 TEST(MoveCursorTest, MovesTheWayTheArrowPointsOnScreen) {
     for (const bool flipped : { false, true }) {
         const BoardLayout layout(560, 560, flipped);
-        const Square start{ 3, 3 };
+        const Square start{ 3, 4 };
+        const KeyboardCursor cursor = makeCursor(start, flipped);
         double x = 0.0;
         double y = 0.0;
         layout.squareOrigin(start, x, y);
 
         double nx = 0.0;
         double ny = 0.0;
-        layout.squareOrigin(moveCursor(start, CursorDirection::Up, flipped), nx, ny);
+        layout.squareOrigin(moveCursor(cursor, CursorDirection::Up, flipped).square, nx, ny);
         EXPECT_LT(ny, y);
-        EXPECT_EQ(nx, x);
-        layout.squareOrigin(moveCursor(start, CursorDirection::Down, flipped), nx, ny);
+        layout.squareOrigin(moveCursor(cursor, CursorDirection::Down, flipped).square, nx, ny);
         EXPECT_GT(ny, y);
-        EXPECT_EQ(nx, x);
-        layout.squareOrigin(moveCursor(start, CursorDirection::Left, flipped), nx, ny);
+        layout.squareOrigin(moveCursor(cursor, CursorDirection::Left, flipped).square, nx, ny);
         EXPECT_LT(nx, x);
         EXPECT_EQ(ny, y);
-        layout.squareOrigin(moveCursor(start, CursorDirection::Right, flipped), nx, ny);
+        layout.squareOrigin(moveCursor(cursor, CursorDirection::Right, flipped).square, nx, ny);
         EXPECT_GT(nx, x);
         EXPECT_EQ(ny, y);
     }

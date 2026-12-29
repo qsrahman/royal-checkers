@@ -10,31 +10,65 @@ namespace checkers {
 
 enum class CursorDirection { Up, Down, Left, Right };
 
-// The square one step from `cursor` in a direction as seen on screen, staying on the board. The
-// view is mirrored when the board is flipped, so "up" is toward Red's side only when it is not.
-inline Square moveCursor(Square cursor, CursorDirection direction, bool flipped) noexcept {
-    int rowStep = 0;
-    int colStep = 0;
+// The keyboard cursor stands only on playable squares, so a key press never lands on a square
+// where nothing can happen. `goalColumn` is the on-screen column the player is aiming at while
+// moving up and down, as in a text editor: Down then Up returns to the square you left even
+// though each row has playable squares in different columns.
+struct KeyboardCursor {
+    Square square;
+    int goalColumn;  // On screen, 0 at the left; set by every sideways move and by a click.
+};
+
+inline int screenColumn(Square square, bool flipped) noexcept {
+    return flipped ? kBoardSize - 1 - square.col : square.col;
+}
+
+inline KeyboardCursor makeCursor(Square square, bool flipped) noexcept {
+    return KeyboardCursor{ square, screenColumn(square, flipped) };
+}
+
+// The cursor after an arrow key, as seen on screen: sideways moves two columns along the row to
+// the next playable square, vertical moves go one row up or down to the playable square nearest
+// the goal column (the one to the right on a tie). Stays put at the edge. The view is mirrored
+// when the board is flipped, so "up" is toward Red's side only when it is not.
+inline KeyboardCursor moveCursor(const KeyboardCursor& cursor, CursorDirection direction,
+                                 bool flipped) noexcept {
+    // Work in screen coordinates, where playable squares are those with an odd row + column
+    // whichever way the board is flipped.
+    const int row = flipped ? kBoardSize - 1 - cursor.square.row : cursor.square.row;
+    const int column = screenColumn(cursor.square, flipped);
+    int newRow = row;
+    int newColumn = column;
+    int goal = cursor.goalColumn;
+
     switch (direction) {
-        case CursorDirection::Up:
-            rowStep = -1;
-            break;
-        case CursorDirection::Down:
-            rowStep = 1;
-            break;
         case CursorDirection::Left:
-            colStep = -1;
+        case CursorDirection::Right: {
+            const int target = column + (direction == CursorDirection::Left ? -2 : 2);
+            if (target >= 0 && target < kBoardSize) {
+                newColumn = target;
+            }
+            goal = newColumn;
             break;
-        case CursorDirection::Right:
-            colStep = 1;
+        }
+        case CursorDirection::Up:
+        case CursorDirection::Down: {
+            const int target = row + (direction == CursorDirection::Up ? -1 : 1);
+            if (target < 0 || target >= kBoardSize) {
+                break;
+            }
+            newRow = target;
+            // Playable columns in this row are every other one; take the nearest to the goal.
+            const int clamped = std::clamp(goal, 0, kBoardSize - 1);
+            newColumn = (newRow + clamped) % 2 == 1 ? clamped
+                        : clamped + 1 < kBoardSize  ? clamped + 1
+                                                    : clamped - 1;
             break;
+        }
     }
-    if (flipped) {
-        rowStep = -rowStep;
-        colStep = -colStep;
-    }
-    return Square{ std::clamp(cursor.row + rowStep, 0, kBoardSize - 1),
-                   std::clamp(cursor.col + colStep, 0, kBoardSize - 1) };
+    return KeyboardCursor{ Square{ flipped ? kBoardSize - 1 - newRow : newRow,
+                                   flipped ? kBoardSize - 1 - newColumn : newColumn },
+                           goal };
 }
 
 // Maps the board between "view units" (the fixed 560x560 coordinate space the board is drawn

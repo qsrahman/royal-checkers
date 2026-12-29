@@ -9,7 +9,7 @@ Complete for the first release (all steps in [PLAN.md](PLAN.md)). Royal Checkers
 ## Controls
 
 - Mouse: click a piece, then a highlighted square. A multi-jump must be finished.
-- Keyboard: Tab to the board, arrow keys move the focus cursor, Space or Return selects a piece and then its destination, Escape puts a chosen piece back.
+- Keyboard: Tab to the board, arrow keys move the focus cursor between playable squares (left and right along the row, up and down a row), Space or Return selects a piece and then its destination, Escape puts a chosen piece back.
 - Menus: Game > New Game (Cmd+N), Restart (Cmd+R), Save Game (Cmd+S), Load Saved Game (Cmd+O), Undo (Cmd+Z), Redo (Cmd+Shift+Z), Statistics (Cmd+I), Settings (Cmd+,); View > Show Square Numbers.
 
 ## Features

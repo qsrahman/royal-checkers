@@ -156,16 +156,8 @@ std::optional<std::string> saveStatisticsToFile(const std::filesystem::path& pat
 }
 
 StatisticsResult loadStatisticsFromFile(const std::filesystem::path& path) {
-    const FileText file = readSmallFile(path, kMaxStatisticsBytes);
-    switch (file.status) {
-        case FileText::Status::Missing:
-            return {};
-        case FileText::Status::Unusable:
-            return refuse("the statistics file is not usable: " + file.error);
-        case FileText::Status::Ok:
-            break;
-    }
-    return parseStatistics(file.text);
+    return loadWithParser<StatisticsResult>(path, kMaxStatisticsBytes, "statistics",
+                                            parseStatistics);
 }
 
 std::filesystem::path defaultStatisticsPath() {

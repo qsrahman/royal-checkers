@@ -61,16 +61,7 @@ std::optional<std::string> saveSettingsToFile(const std::filesystem::path& path,
 }
 
 SettingsResult loadSettingsFromFile(const std::filesystem::path& path) {
-    const FileText file = readSmallFile(path, kMaxSettingsBytes);
-    switch (file.status) {
-        case FileText::Status::Missing:
-            return {};
-        case FileText::Status::Unusable:
-            return refuse("the settings file is not usable: " + file.error);
-        case FileText::Status::Ok:
-            break;
-    }
-    return parseSettings(file.text);
+    return loadWithParser<SettingsResult>(path, kMaxSettingsBytes, "settings", parseSettings);
 }
 
 std::filesystem::path defaultSettingsPath() {

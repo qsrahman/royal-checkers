@@ -24,6 +24,28 @@ struct FileText {
 // Reads a regular file of at most `maxBytes`. A missing file is reported as such, not as an error.
 FileText readSmallFile(const std::filesystem::path& path, std::size_t maxBytes);
 
+// Loads a small file of the given kind ("settings", "statistics") through `parse`, which turns its
+// text into a Result. A missing file is not an error: it gives a default-constructed Result. A file
+// that cannot be read gives a Result whose `error` says so. `Result` needs a default constructor
+// and a string member `error`.
+template <typename Result, typename Parse>
+Result loadWithParser(const std::filesystem::path& path, std::size_t maxBytes, const char* kind,
+                      Parse parse) {
+    const FileText file = readSmallFile(path, maxBytes);
+    switch (file.status) {
+        case FileText::Status::Missing:
+            return {};
+        case FileText::Status::Unusable: {
+            Result result;
+            result.error = std::string("the ") + kind + " file is not usable: " + file.error;
+            return result;
+        }
+        case FileText::Status::Ok:
+            break;
+    }
+    return parse(file.text);
+}
+
 // Renames a file we could not use to `path` + ".damaged", replacing an earlier one, so that it is
 // kept for the user instead of being overwritten. Returns the new path, or nothing if the rename
 // failed.

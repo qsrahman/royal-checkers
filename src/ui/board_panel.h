@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "game/board.h"
+#include "ui/board_layout.h"
 #include "ui/move_selector.h"
 
 namespace checkers {
@@ -69,7 +70,7 @@ private:
     bool showSquareNumbers_ = false;
     bool handCursor_ = false;
     // Where Space or Return acts; drawn only while the board has keyboard focus.
-    Square cursor_{ 5, 0 };
+    KeyboardCursor cursor_{ Square{ 5, 0 }, 0 };
     std::function<void()> onCancel_;
     std::function<void(Square)> onSquareClicked_;
     std::function<bool(Square)> isClickable_;

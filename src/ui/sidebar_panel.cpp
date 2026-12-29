@@ -147,7 +147,8 @@ wxString SidebarPanel::NameText(Side side) const {
 
 void SidebarPanel::SetNameText(Side side, const wxString& text) {
     // ChangeValue does not report a name change: the owner redraws itself.
-    RowFor(side).name->ChangeValue(text);
+    // A hand-edited save can hold a longer name than can be typed; SetMaxLength only limits typing.
+    RowFor(side).name->ChangeValue(text.Left(kMaxNameLength));
 }
 
 wxString SidebarPanel::PlayerName(Side side) const {

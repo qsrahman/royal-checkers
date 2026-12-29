@@ -383,7 +383,7 @@ void BoardPanel::SetSquareClickHandler(std::function<void(Square)> handler) {
 void BoardPanel::SetFlipped(bool flipped) {
     flipped_ = flipped;
     // Start the keyboard cursor in the player's own half, on the same screen square either way.
-    cursor_ = flipped ? Square{ 2, 7 } : Square{ 5, 0 };
+    cursor_ = makeCursor(flipped ? Square{ 2, 7 } : Square{ 5, 0 }, flipped);
     Refresh();
 }
 
@@ -410,7 +410,7 @@ void BoardPanel::OnPaint(wxPaintEvent&) {
     }
     drawLastMove(*gc, layout, highlights_.lastMove);
     if (HasFocus()) {
-        drawFocusCursor(*gc, layout, cursor_);
+        drawFocusCursor(*gc, layout, cursor_.square);
     }
 
     if (!slide_.has_value()) {
@@ -455,7 +455,9 @@ void BoardPanel::OnLeftDown(wxMouseEvent& event) {
     const BoardLayout layout(size.GetWidth(), size.GetHeight(), flipped_);
     const auto square = layout.squareAt(event.GetX(), event.GetY());
     if (square.has_value()) {
-        cursor_ = *square;  // Keyboard play carries on from where the mouse last acted.
+        if (isPlayableSquare(*square)) {
+            cursor_ = makeCursor(*square, flipped_);  // Keyboard play carries on from here.
+        }
         onSquareClicked_(*square);
     }
 }
@@ -487,7 +489,7 @@ void BoardPanel::OnKeyDown(wxKeyEvent& event) {
         case WXK_NUMPAD_ENTER:
             // A held key must not select and deselect the piece over and over.
             if (onSquareClicked_ && !event.IsAutoRepeat()) {
-                onSquareClicked_(cursor_);
+                onSquareClicked_(cursor_.square);
             }
             break;
         case WXK_ESCAPE:
