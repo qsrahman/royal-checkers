@@ -2,3 +2,5 @@
 /build-release/
 /mockups/
 .DS_Store
+/dist/
+*.dmg

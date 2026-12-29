@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1–3.3, 4.1–4.5, 5.1–5.5, and 6.1 complete (Phase 5 done), plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Step 6.2 (DMG).
+**Status:** Steps 1.1–3.3, 4.1–4.5, 5.1–5.5, and 6.1–6.2 complete (Phase 5 done), plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Step 6.3 (release validation).
 
 ## Phase 1 — Project foundation
 
@@ -206,7 +206,7 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 **Verify:** Move the `.app` to another directory and launch it.
 
-### Step 6.2: DMG packaging
+### Step 6.2: DMG packaging (complete)
 - Create a DMG containing the application and clear installation instructions.
 - Document optional signing and notarization steps; do not claim notarization unless performed with valid credentials.
 

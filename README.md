@@ -81,12 +81,12 @@ open build/RoyalCheckers.app
 
 ## Packaging
 
-The release build should create:
+The release build creates:
 
-1. `RoyalCheckers.app` — macOS application bundle.
-2. `RoyalCheckers.dmg` — disk image containing the application.
+1. `RoyalCheckers.app` — macOS application bundle (below).
+2. `RoyalCheckers.dmg` — disk image containing the application, a shortcut to `/Applications`, and a short `How to install.txt`.
 
-Packaging details and signing/notarization status must be documented by the release workflow. Signing and notarization require appropriate Apple developer credentials; a generated DMG must not be described as notarized unless notarization has actually succeeded.
+Both are signed only ad hoc and are **not notarized**. Notarization needs an Apple Developer ID account and has not been performed; the steps are documented under "Signing and notarization" so that someone with credentials can do it.
 
 ### Building the self-contained app
 
@@ -98,7 +98,36 @@ cmake --install build --prefix dist
 
 `dist/RoyalCheckers.app` contains the Homebrew wxWidgets libraries it needs (`Contents/Frameworks`, install names rewritten to `@executable_path`), the sounds and icon (`Contents/Resources`), and is signed ad hoc so it launches on Apple Silicon. It can be moved anywhere and runs without Homebrew installed. Check it with `otool -L dist/RoyalCheckers.app/Contents/MacOS/RoyalCheckers`: only system libraries and `@executable_path` entries should appear.
 
-Limits: ad hoc signing is not Developer ID signing and the app is not notarized, so Gatekeeper warns on another Mac (right-click > Open the first time). The bundled libraries are built for the macOS release recorded as `ROYAL_CHECKERS_MIN_MACOS` (default 27.0, the Homebrew build used here), which is also written to `Info.plist`. The disk image is Step 6.2.
+Limits: ad hoc signing is not Developer ID signing and the app is not notarized, so Gatekeeper warns on another Mac (right-click > Open the first time). The bundled libraries are built for the macOS release recorded as `ROYAL_CHECKERS_MIN_MACOS` (default 27.0, the Homebrew build used here), which is also written to `Info.plist`. See the next sections for the disk image and for signing.
+
+### Building the disk image
+
+```sh
+tools/make_dmg.sh dist/RoyalCheckers.app RoyalCheckers.dmg
+```
+
+The script refuses an app that still links Homebrew libraries, copies the bundle with `ditto` (which keeps symlinks and the signature intact), adds the Applications shortcut and install notes, builds a compressed image with `hdiutil`, and verifies its checksum. To use it: open the `.dmg`, drag Royal Checkers onto Applications, eject, and open it from Applications (the first time, Control-click > Open because the app is not notarized). `hdiutil create` prints a deprecation notice on the newest macOS; it is kept because it also works on older releases.
+
+### Signing and notarization (not performed)
+
+Everything above works without an Apple account. To distribute without the Gatekeeper warning you need a paid Apple Developer ID. These steps are the standard Apple procedure and have **not** been run for this project, so treat them as a starting point, not a tested recipe:
+
+1. Sign the bundled libraries, then the app, with your Developer ID and the hardened runtime, replacing the ad hoc signature:
+   ```sh
+   ID="Developer ID Application: Your Name (TEAMID)"
+   for lib in dist/RoyalCheckers.app/Contents/Frameworks/*.dylib; do
+       codesign --force --options runtime --timestamp --sign "$ID" "$lib"
+   done
+   codesign --force --options runtime --timestamp --sign "$ID" dist/RoyalCheckers.app
+   codesign --verify --deep --strict --verbose=2 dist/RoyalCheckers.app
+   ```
+2. Build the disk image from the signed app (`tools/make_dmg.sh`) and sign it: `codesign --force --timestamp --sign "$ID" RoyalCheckers.dmg`.
+3. Store notarization credentials once: `xcrun notarytool store-credentials royalcheckers --apple-id <your Apple ID> --team-id TEAMID` (it asks for an app-specific password).
+4. Submit and wait: `xcrun notarytool submit RoyalCheckers.dmg --keychain-profile royalcheckers --wait`. If it fails, `xcrun notarytool log <submission-id> --keychain-profile royalcheckers` says why.
+5. Staple the ticket and check: `xcrun stapler staple RoyalCheckers.dmg`, then `spctl --assess --type open --context context:primary-signature --verbose RoyalCheckers.dmg`.
+
+Do not describe a disk image as notarized unless step 4 succeeded. The hardened runtime may need entitlements for wxWidgets in some setups; none were needed or tried here because this project is not signed with a Developer ID.
+
 
 ## Project structure
 
