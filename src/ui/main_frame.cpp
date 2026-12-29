@@ -42,7 +42,7 @@ void ReportDamagedFile(wxWindow* parent, const std::filesystem::path& path, cons
 }  // namespace
 
 MainFrame::MainFrame()
-    : wxFrame(nullptr, wxID_ANY, "Royal Checkers", wxDefaultPosition, wxSize(1000, 660)),
+    : wxFrame(nullptr, wxID_ANY, "Royal Checkers", wxDefaultPosition, wxSize(1040, 660)),
       boardPanel_(new BoardPanel(this)),
       sidebar_(new SidebarPanel(this)) {
     SetMinSize(wxSize(700, 480));
@@ -390,19 +390,22 @@ void MainFrame::ShowGameOver() {
     }
 }
 
-wxString MainFrame::PlayerLabel(Side side) const {
+wxString MainFrame::PlayerLabel(Side side, bool withColour) const {
     const wxString name = sidebar_->PlayerName(side);
+    if (!withColour) {
+        return name;
+    }
     return setup_.isComputer(side) ? name + " as " + sideName(side)
                                    : name + " (" + sideName(side) + ")";
 }
 
-wxString MainFrame::StatusText(const BoardHighlights& highlights) const {
+wxString MainFrame::StatusText(const BoardHighlights& highlights, bool withColour) const {
     const wxString reason = describeEndReason(game_);
     switch (game_.status()) {
         case GameStatus::RedWins:
-            return PlayerLabel(Side::Red) + " wins\n" + reason;
+            return PlayerLabel(Side::Red, withColour) + " wins\n" + reason;
         case GameStatus::BlackWins:
-            return PlayerLabel(Side::Black) + " wins\n" + reason;
+            return PlayerLabel(Side::Black, withColour) + " wins\n" + reason;
         case GameStatus::Draw:
             return "Draw\n" + reason;
         case GameStatus::Ongoing:
@@ -410,7 +413,7 @@ wxString MainFrame::StatusText(const BoardHighlights& highlights) const {
     }
 
     const Side side = game_.sideToMove();
-    wxString text = PlayerLabel(side);
+    wxString text = PlayerLabel(side, withColour);
     if (setup_.isComputer(side)) {
         return text + " is thinking\u2026";
     }
@@ -428,7 +431,20 @@ void MainFrame::RefreshView() {
     boardPanel_->SetView(selector_.displayBoard(game_), highlights);
 
     SidebarState state;
-    state.status = StatusText(highlights);
+    state.status = StatusText(highlights, false);
+    switch (game_.status()) {
+        case GameStatus::Ongoing:
+            state.statusSide = game_.sideToMove();
+            break;
+        case GameStatus::BlackWins:
+            state.statusSide = Side::Black;
+            break;
+        case GameStatus::RedWins:
+            state.statusSide = Side::Red;
+            break;
+        case GameStatus::Draw:
+            break;
+    }
     if (game_.status() == GameStatus::Ongoing) {
         state.activeSide = game_.sideToMove();
     }

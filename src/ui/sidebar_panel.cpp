@@ -1,19 +1,29 @@
 #include "ui/sidebar_panel.h"
 
-#include <wx/statline.h>
+#include <algorithm>
+#include <memory>
 
 #include "ui/game_text.h"
+#include "ui/piece_art.h"
 
 namespace checkers {
 
 namespace {
 
-constexpr int kPad = 10;
+constexpr int kPad = 14;
+constexpr int kCardPad = 10;
+constexpr int kGap = 8;
+constexpr int kCardPieceSize = 40;
+constexpr int kStatusPieceSize = 26;
 constexpr int kNumberColumnWidth = 40;
 // Characters, so at most 160 bytes of UTF-8: always within what a save file accepts.
 constexpr int kMaxNameLength = 40;
-// Marks whose turn it is with a shape, not only a highlight.
-const wxString kTurnMarker = wxString::FromUTF8("\xE2\x96\xB6");
+constexpr int kPiecesPerSide = 12;
+constexpr double kCardRadius = 10.0;
+
+const wxColour kAccentGold(0xFF, 0xD2, 0x4A);
+// Marks whose turn it is with a shape and a word, not only a highlight.
+const wxString kToMoveText = wxString::FromUTF8("\xE2\x96\xB6 To move");
 
 void call(const std::function<void()>& handler) {
     if (handler) {
@@ -30,29 +40,179 @@ wxString defaultName(Side side) {
     return side == Side::Black ? "Player 1" : "Player 2";
 }
 
+wxColour blend(const wxColour& from, const wxColour& to, double amount) {
+    const auto mix = [amount](unsigned char a, unsigned char b) {
+        return static_cast<unsigned char>(a + (b - a) * amount + 0.5);
+    };
+    return wxColour(mix(from.Red(), to.Red()), mix(from.Green(), to.Green()),
+                    mix(from.Blue(), to.Blue()));
+}
+
+bool isDark() {
+    return wxSystemSettings::GetAppearance().IsDark();
+}
+
 }  // namespace
 
+// A softly filled rounded panel. With the accent on it gets a gold border and tint, which is
+// always paired with text or a shape elsewhere, never the only signal.
+class CardPanel : public wxPanel {
+public:
+    explicit CardPanel(wxWindow* parent) : wxPanel(parent, wxID_ANY) {
+        SetBackgroundStyle(wxBG_STYLE_PAINT);
+        Bind(wxEVT_PAINT, &CardPanel::OnPaint, this);
+    }
+
+    void SetAccent(bool accent) {
+        if (accent != accent_) {
+            accent_ = accent;
+            Refresh();
+        }
+    }
+
+private:
+    void OnPaint(wxPaintEvent&) {
+        wxPaintDC dc(this);
+        const std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
+        if (!gc) {
+            return;
+        }
+        // The window background and a card slightly off it: lighter in dark mode, white in light.
+        const wxColour page = wxSystemSettings::GetColour(wxSYS_COLOUR_3DFACE);
+        const wxColour fill =
+            isDark() ? page.ChangeLightness(128) : wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOW);
+        const wxColour edge = page.ChangeLightness(isDark() ? 160 : 84);
+        const wxSize size = GetClientSize();
+
+        gc->SetBrush(wxBrush(page));
+        gc->SetPen(wxNullPen);
+        gc->DrawRectangle(0, 0, size.GetWidth(), size.GetHeight());
+
+        gc->SetBrush(wxBrush(accent_ ? blend(fill, kAccentGold, isDark() ? 0.16 : 0.28) : fill));
+        gc->SetPen(strokePen(*gc, accent_ ? kAccentGold : edge, accent_ ? 2.0 : 1.0));
+        gc->DrawRoundedRectangle(1.0, 1.0, size.GetWidth() - 2.0, size.GetHeight() - 2.0,
+                                 kCardRadius);
+    }
+
+    bool accent_ = false;
+};
+
+// A piece of one side, drawn with the same art as the board.
+class PieceSwatch : public wxWindow {
+public:
+    PieceSwatch(wxWindow* parent, Side side, int size)
+        : wxWindow(parent, wxID_ANY), side_(side), size_(size) {
+        SetBackgroundStyle(wxBG_STYLE_PAINT);
+        SetMinSize(wxSize(size_, size_));
+        Bind(wxEVT_PAINT, &PieceSwatch::OnPaint, this);
+    }
+
+    void SetSide(Side side) {
+        if (side != side_) {
+            side_ = side;
+            Refresh();
+        }
+    }
+
+private:
+    void OnPaint(wxPaintEvent&) {
+        wxPaintDC dc(this);
+        const std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
+        if (!gc) {
+            return;
+        }
+        const double scale = (size_ / 2.0 - 1.0) / kPieceRadius;
+        gc->Translate(size_ / 2.0, size_ / 2.0);
+        gc->Scale(scale, scale);
+        drawPiece(*gc, 0, -1, Piece{ side_, PieceType::Man });
+    }
+
+    Side side_;
+    int size_;
+};
+
+// The twelve starting pieces of the opponent as small discs: filled for each one captured,
+// an empty outline for the rest, with the count in words beside them.
+class CapturedStrip : public wxWindow {
+public:
+    CapturedStrip(wxWindow* parent, Side capturedSide)
+        : wxWindow(parent, wxID_ANY), side_(capturedSide) {
+        SetBackgroundStyle(wxBG_STYLE_PAINT);
+        SetMinSize(wxSize(kSlot * kPiecesPerSide + 88, 20));
+        Bind(wxEVT_PAINT, &CapturedStrip::OnPaint, this);
+    }
+
+    void SetCount(int count) {
+        if (count != count_) {
+            count_ = count;
+            SetToolTip(wxString::Format("Captured: %d", count_));
+            Refresh();
+        }
+    }
+
+private:
+    static constexpr int kSlot = 12;
+
+    void OnPaint(wxPaintEvent&) {
+        wxPaintDC dc(this);
+        const std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
+        if (!gc) {
+            return;
+        }
+        const wxColour text = wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOWTEXT);
+        const double centreY = GetClientSize().GetHeight() / 2.0;
+        const double scale = 5.5 / kPieceRadius;
+        for (int i = 0; i < kPiecesPerSide; ++i) {
+            const double centreX = kSlot / 2.0 + i * kSlot;
+            if (i < count_) {
+                gc->PushState();
+                gc->Translate(centreX, centreY);
+                gc->Scale(scale, scale);
+                drawPiece(*gc, 0, 0, Piece{ side_, PieceType::Man });
+                gc->PopState();
+            } else {
+                gc->SetBrush(*wxTRANSPARENT_BRUSH);
+                gc->SetPen(
+                    strokePen(*gc, wxColour(text.Red(), text.Green(), text.Blue(), 70), 1.0));
+                gc->DrawEllipse(centreX - 5.0, centreY - 5.0, 10.0, 10.0);
+            }
+        }
+        gc->SetFont(GetFont().Smaller(), text);
+        gc->DrawText(wxString::Format("Captured: %d", count_), kSlot * kPiecesPerSide + 8,
+                     centreY - 7);
+    }
+
+    Side side_;
+    int count_ = -1;  // Forces the first SetCount to draw.
+};
+
 SidebarPanel::SidebarPanel(wxWindow* parent) : wxPanel(parent, wxID_ANY) {
-    SetMinSize(wxSize(280, -1));
+    SetMinSize(wxSize(340, -1));
 
     auto* root = new wxBoxSizer(wxVERTICAL);
 
-    root->Add(BuildPlayerRow(black_, Side::Black), wxSizerFlags().Expand().Border(wxALL, kPad));
-    root->Add(BuildPlayerRow(red_, Side::Red),
-              wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT | wxBOTTOM, kPad));
+    black_ = BuildPlayerCard(Side::Black);
+    red_ = BuildPlayerCard(Side::Red);
+    root->Add(black_.card, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT | wxTOP, kPad));
+    root->AddSpacer(kGap);
+    root->Add(red_.card, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT, kPad));
 
-    root->Add(new wxStaticLine(this), wxSizerFlags().Expand());
-
-    status_ = new wxStaticText(this, wxID_ANY, "");
+    statusCard_ = new CardPanel(this);
+    statusPiece_ = new PieceSwatch(statusCard_, Side::Black, kStatusPieceSize);
+    status_ = new wxStaticText(statusCard_, wxID_ANY, "");
     wxFont statusFont = withWeight(status_->GetFont(), wxFONTWEIGHT_BOLD);
     statusFont.MakeLarger();
     status_->SetFont(statusFont);
-    root->Add(status_, wxSizerFlags().Expand().Border(wxALL, kPad));
+    auto* statusBox = new wxBoxSizer(wxHORIZONTAL);
+    statusBox->Add(statusPiece_,
+                   wxSizerFlags().CenterVertical().Border(wxLEFT | wxTOP | wxBOTTOM, kCardPad + 2));
+    statusBox->Add(status_, wxSizerFlags(1).CenterVertical().Border(wxALL, kCardPad + 2));
+    statusCard_->SetSizer(statusBox);
+    root->Add(statusCard_, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT | wxTOP, kPad));
 
-    root->Add(new wxStaticLine(this), wxSizerFlags().Expand());
-
-    auto* historyLabel = new wxStaticText(this, wxID_ANY, "Move history");
-    historyLabel->SetFont(withWeight(historyLabel->GetFont(), wxFONTWEIGHT_BOLD));
+    auto* historyLabel = new wxStaticText(this, wxID_ANY, "MOVE HISTORY");
+    historyLabel->SetFont(withWeight(historyLabel->GetFont().Smaller(), wxFONTWEIGHT_BOLD));
+    historyLabel->SetForegroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT));
     root->Add(historyLabel, wxSizerFlags().Border(wxLEFT | wxRIGHT | wxTOP, kPad));
 
     history_ = new wxListCtrl(this, wxID_ANY, wxDefaultPosition, wxDefaultSize,
@@ -60,20 +220,26 @@ SidebarPanel::SidebarPanel(wxWindow* parent) : wxPanel(parent, wxID_ANY) {
     history_->InsertColumn(0, "#");
     history_->InsertColumn(1, "Black");
     history_->InsertColumn(2, "Red");
-    root->Add(history_, wxSizerFlags(1).Expand().Border(wxALL, kPad));
+    root->Add(history_, wxSizerFlags(1).Expand().Border(wxLEFT | wxRIGHT | wxTOP, kGap));
+
+    noMoves_ = new wxStaticText(this, wxID_ANY, "No moves yet", wxDefaultPosition, wxDefaultSize,
+                                wxALIGN_CENTRE_HORIZONTAL);
+    noMoves_->SetForegroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT));
+    root->Add(noMoves_, wxSizerFlags(1).Expand().Border(wxALL, kPad));
+    noMoves_->Hide();
 
     auto* turnButtons = new wxBoxSizer(wxHORIZONTAL);
     undoButton_ = new wxButton(this, wxID_ANY, "Undo");
     redoButton_ = new wxButton(this, wxID_ANY, "Redo");
-    turnButtons->Add(undoButton_, wxSizerFlags(1).Border(wxRIGHT, kPad / 2));
-    turnButtons->Add(redoButton_, wxSizerFlags(1));
-    root->Add(turnButtons, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT, kPad));
+    turnButtons->Add(undoButton_, wxSizerFlags(1).Border(wxRIGHT, kGap / 2));
+    turnButtons->Add(redoButton_, wxSizerFlags(1).Border(wxLEFT, kGap / 2));
+    root->Add(turnButtons, wxSizerFlags().Expand().Border(wxLEFT | wxRIGHT | wxTOP, kPad));
 
     auto* gameButtons = new wxBoxSizer(wxHORIZONTAL);
     auto* newGame = new wxButton(this, wxID_ANY, "New Game");
     auto* restart = new wxButton(this, wxID_ANY, "Restart");
-    gameButtons->Add(newGame, wxSizerFlags(1).Border(wxRIGHT, kPad / 2));
-    gameButtons->Add(restart, wxSizerFlags(1));
+    gameButtons->Add(newGame, wxSizerFlags(1).Border(wxRIGHT, kGap / 2));
+    gameButtons->Add(restart, wxSizerFlags(1).Border(wxLEFT, kGap / 2));
     root->Add(gameButtons, wxSizerFlags().Expand().Border(wxALL, kPad));
 
     SetSizer(root);
@@ -90,36 +256,38 @@ SidebarPanel::SidebarPanel(wxWindow* parent) : wxPanel(parent, wxID_ANY) {
     red_.name->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { call(onNamesChanged_); });
 }
 
-wxSizer* SidebarPanel::BuildPlayerRow(PlayerRow& row, Side side) {
-    auto* box = new wxBoxSizer(wxVERTICAL);
-
-    auto* top = new wxBoxSizer(wxHORIZONTAL);
-    row.marker = new wxStaticText(this, wxID_ANY, "");
-    row.marker->SetMinSize(wxSize(18, -1));
-    top->Add(row.marker, wxSizerFlags().CenterVertical());
-    row.color = new wxStaticText(this, wxID_ANY, sideName(side));
-    row.color->SetMinSize(wxSize(44, -1));  // Aligns the name fields of both rows.
-    top->Add(row.color, wxSizerFlags().CenterVertical().Border(wxRIGHT, kPad));
-    row.name = new wxTextCtrl(this, wxID_ANY, defaultName(side));
+SidebarPanel::PlayerRow SidebarPanel::BuildPlayerCard(Side side) {
+    PlayerRow row;
+    row.card = new CardPanel(this);
+    auto* swatch = new PieceSwatch(row.card, side, kCardPieceSize);
+    row.name = new wxTextCtrl(row.card, wxID_ANY, defaultName(side));
     row.name->SetMaxLength(kMaxNameLength);
-    top->Add(row.name, wxSizerFlags(1).CenterVertical());
-    box->Add(top, wxSizerFlags().Expand());
+    row.toMove = new wxStaticText(row.card, wxID_ANY, kToMoveText);
+    row.toMove->SetFont(withWeight(row.toMove->GetFont().Smaller(), wxFONTWEIGHT_BOLD));
+    row.toMove->Hide();
+    // The strip shows the opponent's pieces that this side has taken.
+    row.captured = new CapturedStrip(row.card, side == Side::Black ? Side::Red : Side::Black);
 
-    row.captured = new wxStaticText(this, wxID_ANY, "");
-    box->Add(row.captured, wxSizerFlags().Border(wxLEFT | wxTOP, 18));
-    return box;
-}
+    auto* nameRow = new wxBoxSizer(wxHORIZONTAL);
+    nameRow->Add(row.name, wxSizerFlags(1).CenterVertical());
+    nameRow->Add(row.toMove, wxSizerFlags().CenterVertical().Border(wxLEFT, kGap));
 
-void SidebarPanel::SetActive(PlayerRow& row, bool active) {
-    row.marker->SetLabel(active ? kTurnMarker : wxString());
-    row.color->SetFont(
-        withWeight(row.color->GetFont(), active ? wxFONTWEIGHT_BOLD : wxFONTWEIGHT_NORMAL));
+    auto* details = new wxBoxSizer(wxVERTICAL);
+    details->Add(nameRow, wxSizerFlags().Expand());
+    details->Add(row.captured, wxSizerFlags().Border(wxTOP, kGap / 2));
+
+    auto* box = new wxBoxSizer(wxHORIZONTAL);
+    box->Add(swatch, wxSizerFlags().CenterVertical().Border(wxRIGHT, kCardPad));
+    box->Add(details, wxSizerFlags(1).CenterVertical());
+
+    auto* padded = new wxBoxSizer(wxVERTICAL);
+    padded->Add(box, wxSizerFlags(1).Expand().Border(wxALL, kCardPad));
+    row.card->SetSizer(padded);
+    return row;
 }
 
 void SidebarPanel::FitHistoryColumns() {
-    // Leave room for a vertical scroll bar so the last column is never cut off.
-    const int available = history_->GetClientSize().GetWidth() - kNumberColumnWidth -
-                          wxSystemSettings::GetMetric(wxSYS_VSCROLL_X, this);
+    const int available = history_->GetClientSize().GetWidth() - kNumberColumnWidth;
     const int moveWidth = available > 0 ? available / 2 : 0;
     history_->SetColumnWidth(0, kNumberColumnWidth);
     history_->SetColumnWidth(1, moveWidth);
@@ -163,12 +331,26 @@ wxString SidebarPanel::PlayerName(Side side) const {
 
 void SidebarPanel::SetState(const SidebarState& state) {
     status_->SetLabel(state.status);
-    status_->Wrap(GetClientSize().GetWidth() - 2 * kPad);
+    // The piece takes the place of the side's color name; a draw has none.
+    statusPiece_->Show(state.statusSide.has_value());
+    if (state.statusSide) {
+        statusPiece_->SetSide(*state.statusSide);
+    }
+    const int pieceSpace = state.statusSide ? kStatusPieceSize + kCardPad + 2 : 0;
+    status_->Wrap(
+        std::max(0, statusCard_->GetClientSize().GetWidth() - 2 * (kCardPad + 2) - pieceSpace));
+    statusCard_->Layout();
+    // Once the game is over nobody is to move; the card of a finished game is accented instead.
+    statusCard_->SetAccent(!state.activeSide.has_value());
 
-    SetActive(black_, state.activeSide == Side::Black);
-    SetActive(red_, state.activeSide == Side::Red);
-    black_.captured->SetLabel(wxString::Format("Captured: %d", state.blackCaptured));
-    red_.captured->SetLabel(wxString::Format("Captured: %d", state.redCaptured));
+    for (const Side side : { Side::Black, Side::Red }) {
+        PlayerRow& row = RowFor(side);
+        const bool active = state.activeSide == side;
+        row.card->SetAccent(active);
+        row.toMove->Show(active);
+        row.captured->SetCount(side == Side::Black ? state.blackCaptured : state.redCaptured);
+        row.card->Layout();
+    }
 
     history_->Freeze();
     history_->DeleteAllItems();
@@ -183,6 +365,8 @@ void SidebarPanel::SetState(const SidebarState& state) {
         history_->EnsureVisible(index - 1);
     }
     history_->Thaw();
+    history_->Show(index > 0);
+    noMoves_->Show(index == 0);
 
     undoButton_->Enable(state.canUndo);
     redoButton_->Enable(state.canRedo);

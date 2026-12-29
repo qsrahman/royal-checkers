@@ -61,9 +61,11 @@ private:
 
     bool CanUndo() const;
     bool CanRedo() const;
-    wxString StatusText(const BoardHighlights& highlights) const;
+    // `withColour` adds the side's color name after the player; the sidebar leaves it out because it
+    // shows the piece instead.
+    wxString StatusText(const BoardHighlights& highlights, bool withColour = true) const;
     // "Player 1 (Black)", or "Computer (Medium) as Red" so a computer's name is not doubly bracketed.
-    wxString PlayerLabel(Side side) const;
+    wxString PlayerLabel(Side side, bool withColour = true) const;
 
     Game game_;
     // Fixed for the length of a game; changed only by BeginGame.

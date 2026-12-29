@@ -12,6 +12,10 @@
 
 namespace checkers {
 
+class CapturedStrip;
+class CardPanel;
+class PieceSwatch;
+
 // One full move in the history: Black's turn and Red's reply (empty until played).
 struct HistoryRow {
     wxString number;
@@ -22,6 +26,8 @@ struct HistoryRow {
 // Everything the sidebar displays. The owner derives it from the game.
 struct SidebarState {
     wxString status;
+    // The side the status is about (to move, or the winner), shown as its piece; none for a draw.
+    std::optional<Side> statusSide;
     // The side whose turn it is, or nullopt once the game is over.
     std::optional<Side> activeSide;
     int blackCaptured = 0;
@@ -56,15 +62,15 @@ public:
     }
 
 private:
+    // One player's card: piece, name, whose-turn badge, and the pieces captured so far.
     struct PlayerRow {
-        wxStaticText* marker = nullptr;
-        wxStaticText* color = nullptr;
+        CardPanel* card = nullptr;
+        wxStaticText* toMove = nullptr;
         wxTextCtrl* name = nullptr;
-        wxStaticText* captured = nullptr;
+        CapturedStrip* captured = nullptr;
     };
 
-    wxSizer* BuildPlayerRow(PlayerRow& row, Side side);
-    void SetActive(PlayerRow& row, bool active);
+    PlayerRow BuildPlayerCard(Side side);
     void FitHistoryColumns();
 
     PlayerRow& RowFor(Side side) { return side == Side::Black ? black_ : red_; }
@@ -72,8 +78,11 @@ private:
     PlayerRow black_;
     PlayerRow red_;
     std::optional<Side> computerSide_;
+    CardPanel* statusCard_ = nullptr;
+    PieceSwatch* statusPiece_ = nullptr;
     wxStaticText* status_ = nullptr;
     wxListCtrl* history_ = nullptr;
+    wxStaticText* noMoves_ = nullptr;
     wxButton* undoButton_ = nullptr;
     wxButton* redoButton_ = nullptr;
 
