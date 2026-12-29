@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1–2.6 complete. Next: Step 2.7 (undo, redo, and move history).
+**Status:** Steps 1.1–2.7 complete. Next: Step 3.1 (main window and board rendering).
 
 ## Phase 1 — Project foundation
 
@@ -73,7 +73,7 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 **Verify:** Test repetition, side-to-move sensitivity of position identity, the no-progress threshold, and both counter resets.
 
-### Step 2.7: Undo, redo, and move history
+### Step 2.7: Undo, redo, and move history (complete)
 - Store enough data to reverse and replay a complete turn.
 - Restore captures, promotion, counters, repetition state, status, and side to move.
 - Expose a compact move-history representation for the UI.

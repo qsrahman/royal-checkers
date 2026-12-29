@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <vector>
 
 #include "game/board.h"
@@ -23,6 +24,12 @@ inline bool operator!=(const PositionKey& lhs, const PositionKey& rhs) noexcept 
     return !(lhs == rhs);
 }
 
+// Compact applied-turn record for display in the move history.
+struct HistoryEntry {
+    Side side = Side::Black;
+    Move move;
+};
+
 class Game {
 public:
     // Starts a new standard game with Black to move.
@@ -40,17 +47,35 @@ public:
     std::vector<Move> legalMoves() const;
     bool isLegalMove(const Move& move) const;
 
-    // Applies a legal complete turn and alternates the side to move. Returns false
-    // without changing state if the game is over or the move is not legal.
+    // Applies a legal complete turn and alternates the side to move. Playing a move
+    // after undo discards the redo branch. Returns false without changing state if
+    // the game is over or the move is not legal.
     bool playMove(const Move& move);
 
+    // Undo and redo one complete turn, including terminal and draw states.
+    bool canUndo() const noexcept;
+    bool canRedo() const noexcept;
+    bool undo();
+    bool redo();
+
+    // Applied turns in order, excluding the redo branch.
+    std::vector<HistoryEntry> moveHistory() const;
+
 private:
+    struct Snapshot {
+        Board board;
+        Side sideToMove = Side::Black;
+        int noProgressPlies = 0;
+    };
+
+    const Snapshot& currentState() const noexcept;
     bool isThreefoldRepetition() const;
 
-    Board board_;
-    Side sideToMove_ = Side::Black;
-    int noProgressPlies_ = 0;
-    std::vector<PositionKey> positions_;
+    // states_[currentIndex_] is the current state and moves_[i] leads from states_[i]
+    // to states_[i + 1]. Entries after currentIndex_ form the redo branch.
+    std::vector<Snapshot> states_;
+    std::vector<Move> moves_;
+    std::size_t currentIndex_ = 0;
 };
 
 }  // namespace checkers

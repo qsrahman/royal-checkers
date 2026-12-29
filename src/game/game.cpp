@@ -20,31 +20,33 @@ GameStatus winStatus(Side winner) noexcept {
 
 Game::Game() : Game(Board::startingPosition(), Side::Black) {}
 
-Game::Game(Board board, Side sideToMove) : board_(std::move(board)), sideToMove_(sideToMove) {
-    positions_.push_back({ board_, sideToMove_ });
+Game::Game(Board board, Side sideToMove) {
+    states_.push_back({ std::move(board), sideToMove, 0 });
 }
 
 const Board& Game::board() const noexcept {
-    return board_;
+    return currentState().board;
 }
 
 Side Game::sideToMove() const noexcept {
-    return sideToMove_;
+    return currentState().sideToMove;
 }
 
 GameStatus Game::status() const {
-    const Side opponent = otherSide(sideToMove_);
+    const Board& currentBoard = board();
+    const Side currentSide = sideToMove();
+    const Side opponent = otherSide(currentSide);
 
-    if (board_.countPieces(sideToMove_) == 0) {
+    if (currentBoard.countPieces(currentSide) == 0) {
         return winStatus(opponent);
     }
-    if (board_.countPieces(opponent) == 0) {
-        return winStatus(sideToMove_);
+    if (currentBoard.countPieces(opponent) == 0) {
+        return winStatus(currentSide);
     }
-    if (generateLegalMoves(board_, sideToMove_).empty()) {
+    if (generateLegalMoves(currentBoard, currentSide).empty()) {
         return winStatus(opponent);
     }
-    if (isThreefoldRepetition() || noProgressPlies_ >= kNoProgressDrawPlies) {
+    if (isThreefoldRepetition() || currentState().noProgressPlies >= kNoProgressDrawPlies) {
         return GameStatus::Draw;
     }
     return GameStatus::Ongoing;
@@ -54,41 +56,89 @@ std::vector<Move> Game::legalMoves() const {
     if (status() != GameStatus::Ongoing) {
         return {};
     }
-    return generateLegalMoves(board_, sideToMove_);
+    return generateLegalMoves(board(), sideToMove());
 }
 
 bool Game::isLegalMove(const Move& move) const {
     if (status() != GameStatus::Ongoing) {
         return false;
     }
-    return checkers::isLegalMove(board_, sideToMove_, move);
+    return checkers::isLegalMove(board(), sideToMove(), move);
 }
 
 bool Game::playMove(const Move& move) {
     if (status() != GameStatus::Ongoing) {
         return false;
     }
-    if (!checkers::isLegalMove(board_, sideToMove_, move)) {
+    if (!checkers::isLegalMove(board(), sideToMove(), move)) {
         return false;
     }
 
-    // Draw rules only apply between complete turns, never mid-capture sequence.
-    board_ = applyMove(board_, move);
-    if (move.isCapture() || move.promoted) {
-        noProgressPlies_ = 0;
-    } else {
-        ++noProgressPlies_;
+    if (currentIndex_ < moves_.size()) {
+        moves_.resize(currentIndex_);
+        states_.resize(currentIndex_ + 1);
     }
-    sideToMove_ = otherSide(sideToMove_);
-    positions_.push_back({ board_, sideToMove_ });
+
+    const Snapshot& current = currentState();
+    Snapshot next;
+    next.board = applyMove(current.board, move);
+    next.sideToMove = otherSide(current.sideToMove);
+    // Draw rules only apply between complete turns, never mid-capture sequence.
+    if (move.isCapture() || move.promoted) {
+        next.noProgressPlies = 0;
+    } else {
+        next.noProgressPlies = current.noProgressPlies + 1;
+    }
+
+    states_.push_back(std::move(next));
+    moves_.push_back(move);
+    ++currentIndex_;
     return true;
 }
 
+bool Game::canUndo() const noexcept {
+    return currentIndex_ > 0;
+}
+
+bool Game::canRedo() const noexcept {
+    return currentIndex_ < moves_.size();
+}
+
+bool Game::undo() {
+    if (!canUndo()) {
+        return false;
+    }
+    --currentIndex_;
+    return true;
+}
+
+bool Game::redo() {
+    if (!canRedo()) {
+        return false;
+    }
+    ++currentIndex_;
+    return true;
+}
+
+std::vector<HistoryEntry> Game::moveHistory() const {
+    std::vector<HistoryEntry> history;
+    history.reserve(currentIndex_);
+    for (std::size_t i = 0; i < currentIndex_; ++i) {
+        history.push_back({ states_[i].sideToMove, moves_[i] });
+    }
+    return history;
+}
+
+const Game::Snapshot& Game::currentState() const noexcept {
+    return states_[currentIndex_];
+}
+
 bool Game::isThreefoldRepetition() const {
+    const Snapshot& current = currentState();
     int occurrences = 0;
-    const PositionKey current{ board_, sideToMove_ };
-    for (const PositionKey& position : positions_) {
-        if (position == current) {
+    for (std::size_t i = 0; i <= currentIndex_; ++i) {
+        const Snapshot& state = states_[i];
+        if (state.board == current.board && state.sideToMove == current.sideToMove) {
             if (++occurrences >= 3) {
                 return true;
             }
