@@ -50,33 +50,18 @@ MainFrame::MainFrame()
       statusTimer_(this) {
     SetMinSize(wxSize(700, 480));
 
-    auto* content = new wxBoxSizer(wxHORIZONTAL);
-    content->Add(boardPanel_, wxSizerFlags(1).Expand());
-    content->Add(sidebar_, wxSizerFlags().Expand());
-
-    // wxStatusBar draws small, dim text on the window color and its colors cannot be changed, so
-    // the strip is a panel with the message left-aligned in the normal text color.
-    statusStrip_ = new wxPanel(this);
-    statusLabel_ = new wxStaticText(statusStrip_, wxID_ANY, "");
-    statusLabel_->SetMinSize(wxSize(-1, statusLabel_->GetCharHeight()));
-    auto* strip = new wxBoxSizer(wxVERTICAL);
-    strip->AddSpacer(6);
-    strip->Add(statusLabel_, wxSizerFlags().Left().Border(wxLEFT, 12));
-    strip->AddSpacer(6);
-    statusStrip_->SetSizer(strip);
-    ApplyStatusColours();
-    Bind(wxEVT_SYS_COLOUR_CHANGED, [this](wxSysColourChangedEvent& event) {
-        ApplyStatusColours();
-        event.Skip();
-    });
-
-    auto* layout = new wxBoxSizer(wxVERTICAL);
-    layout->Add(content, wxSizerFlags(1).Expand());
-    layout->Add(statusStrip_, wxSizerFlags().Expand());
+    auto* layout = new wxBoxSizer(wxHORIZONTAL);
+    layout->Add(boardPanel_, wxSizerFlags(1).Expand());
+    layout->Add(sidebar_, wxSizerFlags().Expand());
     SetSizer(layout);
 
+    // The bar is for our messages only. By default wxWidgets also writes menu help into it and
+    // restores the old text when a menu closes, which wipes a message set by a menu command.
+    CreateStatusBar();
+    SetStatusBarPane(-1);
+    GetStatusBar()->SetFont(GetStatusBar()->GetFont().Larger());
     BuildMenuBar();
-    Bind(wxEVT_TIMER, [this](wxTimerEvent&) { SetStatusLabel(""); }, statusTimer_.GetId());
+    Bind(wxEVT_TIMER, [this](wxTimerEvent&) { SetStatusText(""); }, statusTimer_.GetId());
 
     boardPanel_->SetSquareClickHandler([this](Square square) { OnSquareClicked(square); });
     boardPanel_->SetClickableQuery([this](Square square) {
@@ -407,20 +392,8 @@ void MainFrame::ShowAbout() {
 }
 
 void MainFrame::ShowStatus(const wxString& text) {
-    SetStatusLabel(text);
+    SetStatusText(text);
     statusTimer_.StartOnce(kStatusMessageMs);
-}
-
-void MainFrame::SetStatusLabel(const wxString& text) {
-    statusLabel_->SetLabel(text);
-    statusStrip_->Layout();
-}
-
-void MainFrame::ApplyStatusColours() {
-    // The sidebar's page color, so the strip reads as part of the same window.
-    statusStrip_->SetBackgroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_3DFACE));
-    statusLabel_->SetForegroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOWTEXT));
-    statusStrip_->Refresh();
 }
 
 void MainFrame::ShowSettings() {

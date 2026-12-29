@@ -54,11 +54,9 @@ private:
     void ShowSettings();
     void ShowStatistics();
     void ShowAbout();
-    // Shows a short confirmation in the status strip, cleared after a few seconds. Failures and
+    // Shows a short confirmation in the status bar, cleared after a few seconds. Failures and
     // questions stay dialogs: they need an answer or must not be missed.
     void ShowStatus(const wxString& text);
-    void SetStatusLabel(const wxString& text);
-    void ApplyStatusColours();
     // Counts the game in the statistics the first time it is seen finished, and saves them.
     void RecordResultIfFinished();
     // Plays the sound for a turn just played; silent when muted.
@@ -87,9 +85,6 @@ private:
     SoundPlayer sound_;
     BoardPanel* boardPanel_;
     SidebarPanel* sidebar_;
-    // A strip under the board and sidebar for short confirmations, in the sidebar's page color.
-    wxPanel* statusStrip_;
-    wxStaticText* statusLabel_;
     wxTimer statusTimer_;
     // Identifies the game position an AI request was made for. OnGameChanged advances it, so a
     // result carrying an older value belongs to a game that no longer exists and is dropped.
