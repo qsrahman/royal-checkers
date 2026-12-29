@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Step 1.1 complete. Next: Step 1.2 (packaging smoke test).
+**Status:** Steps 1.1 and 1.2 complete. Next: Step 2.1 (board and pieces).
 
 ## Phase 1 — Project foundation
 
@@ -18,12 +18,14 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 **Verify:** Configure, build, launch the empty window, and run `ctest` without launching the GUI.
 
-### Step 1.2: Packaging smoke test
+### Step 1.2: Packaging smoke test (complete)
 - Copy the built `RoyalCheckers.app` outside the build directory and launch it.
 - Fix any rpath/dylib issues with the Homebrew wxWidgets libraries now.
 - Leave the final icon, complete metadata, DMG, and signing/notarization in Phase 6.
 
 **Verify:** Move the `.app` to a temporary directory and launch it.
+
+**Result:** The copied bundle launches. It still links Homebrew wxWidgets dylibs by absolute path; making the bundle self-contained is part of Step 6.1.
 
 ## Phase 2 — Game engine
 
@@ -195,7 +197,7 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 ### Step 6.1: macOS application bundle
 - Configure bundle metadata, icon (licensed and attributed), version, and resource locations.
-- Ensure runtime dependencies and assets are available in the bundle.
+- Ensure runtime dependencies and assets are available in the bundle: copy the Homebrew wxWidgets dylibs into the bundle and rewrite install names/rpaths as needed.
 - Test launching outside the build directory.
 
 **Verify:** Move the `.app` to another directory and launch it.

@@ -4,7 +4,7 @@ A classic American/English Checkers desktop game for macOS, built with C++17 and
 
 ## Status
 
-Early development. Step 1.1 (build skeleton and headless test infrastructure) is complete: the project builds, runs its smoke test, and opens an empty wxWidgets window. Game rules, board UI, AI, and persistence are not implemented yet. See [PLAN.md](PLAN.md) for progress and [DECISIONS.md](DECISIONS.md) for recorded decisions.
+Early development. Steps 1.1 (build skeleton and headless test infrastructure) and 1.2 (packaging smoke test) are complete: the project builds, runs its smoke test, and opens an empty wxWidgets window, including from a copied `.app` bundle. Game rules, board UI, AI, and persistence are not implemented yet. See [PLAN.md](PLAN.md) for progress and [DECISIONS.md](DECISIONS.md) for recorded decisions.
 
 ## Features
 
@@ -70,6 +70,8 @@ The release build should create:
 2. `RoyalCheckers.dmg` — disk image containing the application.
 
 Packaging details and signing/notarization status must be documented by the release workflow. Signing and notarization require appropriate Apple developer credentials; a generated DMG must not be described as notarized unless notarization has actually succeeded.
+
+The current development build is not yet self-contained: it links Homebrew wxWidgets dylibs by absolute path. Bundling the runtime libraries into the `.app` is part of Step 6.1.
 
 ## Project structure
 
