@@ -1,5 +1,7 @@
 #include "ui/main_frame.h"
 
+#include <wx/aboutdlg.h>
+
 #include "storage/file_io.h"
 #include "ui/dialogs.h"
 #include "ui/game_text.h"
@@ -127,9 +129,13 @@ void MainFrame::BuildMenuBar() {
     auto* view = new wxMenu;
     view->AppendCheckItem(kShowSquareNumbersId, "Show &Square Numbers");
 
+    auto* help = new wxMenu;
+    help->Append(wxID_ABOUT);
+
     auto* bar = new wxMenuBar;
     bar->Append(game, "&Game");
     bar->Append(view, "&View");
+    bar->Append(help, "&Help");
     SetMenuBar(bar);
 
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { StartNewGame(); }, wxID_NEW);
@@ -140,6 +146,7 @@ void MainFrame::BuildMenuBar() {
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { OnRedo(); }, wxID_REDO);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { ShowStatistics(); }, kStatisticsId);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { ShowSettings(); }, wxID_PREFERENCES);
+    Bind(wxEVT_MENU, [this](wxCommandEvent&) { ShowAbout(); }, wxID_ABOUT);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { Close(); }, wxID_EXIT);
     Bind(
         wxEVT_MENU,
@@ -363,6 +370,16 @@ void MainFrame::RecordResultIfFinished() {
 void MainFrame::ShowStatistics() {
     StatisticsDialog dialog(this, statistics_);
     dialog.ShowModal();
+}
+
+void MainFrame::ShowAbout() {
+    wxAboutDialogInfo info;
+    info.SetName("Royal Checkers");
+    info.SetVersion(ROYAL_CHECKERS_VERSION);
+    info.SetDescription("American/English Checkers for two players or against the computer.");
+    info.SetCopyright("Copyright (c) 2026 Que (qsrahman)\nMIT License");
+    info.SetWebSite("https://github.com/qsrahman/royal-checkers");
+    wxAboutBox(info, this);
 }
 
 void MainFrame::ShowSettings() {

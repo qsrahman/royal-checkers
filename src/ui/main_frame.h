@@ -52,6 +52,7 @@ private:
     void OnAiResult(wxThreadEvent& event);
     void ShowSettings();
     void ShowStatistics();
+    void ShowAbout();
     // Counts the game in the statistics the first time it is seen finished, and saves them.
     void RecordResultIfFinished();
     // Plays the sound for a turn just played; silent when muted.

@@ -134,6 +134,9 @@ target_include_directories(royal_checkers PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
+# The About box shows the version from project(), so it cannot drift from the bundle's.
+target_compile_definitions(royal_checkers PRIVATE ROYAL_CHECKERS_VERSION="${PROJECT_VERSION}")
+
 target_compile_features(royal_checkers PRIVATE cxx_std_17)
 
 target_compile_options(royal_checkers PRIVATE ${ROYAL_CHECKERS_WARNING_OPTIONS})
