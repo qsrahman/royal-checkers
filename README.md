@@ -4,7 +4,7 @@ A classic American/English Checkers desktop game for macOS, built with C++17 and
 
 ## Status
 
-Early development. Steps 1.1–5.5 are complete: Royal Checkers is playable and feature-complete except for release packaging (Phase 6: a self-contained `.app`, icon, and `.dmg`). It plays standard American/English Checkers for two people or against the computer at Easy, Medium, and Hard, with undo/redo, move history, save and load of one game, statistics, and sound settings, and a headless test suite (`ctest`) covering the rules, AI, and persistence. The board can be played with the mouse or the keyboard (see Controls). See [PLAN.md](PLAN.md) for progress and [DECISIONS.md](DECISIONS.md) for recorded decisions.
+Complete for the first release (all steps in [PLAN.md](PLAN.md)). Royal Checkers plays standard American/English Checkers for two people or against the computer at Easy, Medium, and Hard, with undo/redo, move history, save and load of one game, statistics, and sound settings. It builds into a self-contained `.app` and a `.dmg` (not notarized; see Packaging), and a headless test suite (`ctest`) covers the rules, AI, and persistence. The board can be played with the mouse or the keyboard (see Controls). See [PLAN.md](PLAN.md) for the plan and [DECISIONS.md](DECISIONS.md) for recorded decisions.
 
 ## Controls
 
@@ -50,7 +50,7 @@ The exact wxWidgets discovery settings may depend on the Homebrew installation a
 
 ## Build
 
-From the repository root:
+From the repository root (without `-DCMAKE_BUILD_TYPE`, a single-configuration build defaults to Release so the computer opponent runs at full speed):
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
@@ -131,17 +131,17 @@ Do not describe a disk image as notarized unless step 4 succeeded. The hardened 
 
 ## Project structure
 
-Planned layout (see SPECS.md §10):
-
 ```text
 src/
 ├── main.cpp
 ├── game/       # Rules and authoritative game state
-├── ai/         # Minimax search and evaluation
-├── ui/         # wxWidgets interface
+├── ai/         # Minimax search and evaluation, background worker
+├── ui/         # wxWidgets interface (the only code that uses wxWidgets)
 └── storage/    # Save files, settings, and statistics
-tests/          # Smoke, engine, AI, and persistence tests
-assets/         # CC0/permissively licensed images and sounds, with attribution
+tests/          # Engine, AI, UI-logic, and persistence tests (tests/data: frozen save fixture)
+assets/         # CC0 sounds and icon, with attribution
+cmake/          # Info.plist template for the app bundle
+tools/          # Regenerate sounds and icon; build the disk image
 ```
 
 Keep the architecture compact. Add files only when they establish a useful responsibility boundary.
