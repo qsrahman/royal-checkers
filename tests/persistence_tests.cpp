@@ -579,6 +579,7 @@ TEST_F(PersistenceFileTest, LoadingRefusesMissingOversizedAndUnreadableFiles) {
     const LoadResult missing = loadGameFromFile(directory_ / "none.json");
     EXPECT_FALSE(missing.data.has_value());
     EXPECT_EQ(missing.error.rfind("No saved game", 0), 0u);
+    EXPECT_TRUE(missing.missing);
 
     const LoadResult folder = loadGameFromFile(directory_);
     EXPECT_FALSE(folder.data.has_value());

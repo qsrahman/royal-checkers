@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1–3.3, 4.1–4.5 and 5.1–5.3 complete, plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Step 5.4 (menus, dialogs, and game-over presentation).
+**Status:** Steps 1.1–3.3, 4.1–4.5 and 5.1–5.4 complete, plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Step 5.5 (visual polish and accessibility).
 
 ## Phase 1 — Project foundation
 
@@ -184,7 +184,7 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 **Verify:** Test each mode and result; restarting or reopening a finished result does not double-count; corrupt statistics files do not crash or replace the file silently.
 
-### Step 5.4: Menus, dialogs, and game-over presentation
+### Step 5.4: Menus, dialogs, and game-over presentation (complete)
 - Complete menu actions and dialogs: New Game, Restart, Undo, Redo, Save Game, Load/Resume, Settings, Statistics.
 - Present clear game-over and draw messages, including the reason.
 - Add keyboard shortcuts and clear error messages for failed loads/saves.

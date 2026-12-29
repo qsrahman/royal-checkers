@@ -36,6 +36,8 @@ struct LoadResult {
     std::optional<SaveData> data;
     // Why the text was refused, for display; empty when `data` is set.
     std::string error;
+    // True when there was simply no save file, as opposed to one that could not be used.
+    bool missing = false;
 };
 
 // Reads and validates a save. Anything malformed, incomplete, of another version, or not a

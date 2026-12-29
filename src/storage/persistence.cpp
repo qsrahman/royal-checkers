@@ -331,6 +331,7 @@ LoadResult loadGameFromFile(const std::filesystem::path& path) {
     switch (file.status) {
         case FileText::Status::Missing:
             result.error = "No saved game was found.";
+            result.missing = true;
             return result;
         case FileText::Status::Unusable:
             result.error = "the save file is not usable: " + file.error;

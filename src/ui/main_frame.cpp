@@ -188,12 +188,12 @@ void MainFrame::OnRedo() {
     }
 }
 
-bool MainFrame::ConfirmAbandon() {
+bool MainFrame::ConfirmAbandon(const wxString& question) {
     boardPanel_->FinishSlide();
     const bool inProgress =
         game_.status() == GameStatus::Ongoing && (game_.canUndo() || game_.canRedo());
-    return !inProgress || wxMessageBox("Abandon the game in progress?", "Royal Checkers",
-                                       wxYES_NO | wxICON_QUESTION, this) == wxYES;
+    return !inProgress ||
+           wxMessageBox(question, "Royal Checkers", wxYES_NO | wxICON_QUESTION, this) == wxYES;
 }
 
 void MainFrame::StartNewGame() {
@@ -250,11 +250,14 @@ void MainFrame::SaveGame() {
 void MainFrame::LoadGame() {
     const LoadResult loaded = loadGameFromFile(defaultSavePath());
     if (!loaded.data) {
-        wxMessageBox(wxString::FromUTF8(loaded.error), "Load Saved Game", wxOK | wxICON_ERROR,
-                     this);
+        const wxString reason = wxString::FromUTF8(loaded.error);
+        wxMessageBox(loaded.missing ? reason + "\n\nUse Save Game to create one."
+                                    : "The saved game could not be loaded: " + reason +
+                                          ".\n\nYour current game is unchanged.",
+                     "Load Saved Game", wxOK | wxICON_ERROR, this);
         return;
     }
-    if (!ConfirmAbandon()) {
+    if (!ConfirmAbandon("Loading the saved game will abandon the game in progress. Continue?")) {
         return;
     }
 
@@ -368,13 +371,19 @@ void MainFrame::ShowGameOver() {
     }
 }
 
+wxString MainFrame::PlayerLabel(Side side) const {
+    const wxString name = sidebar_->PlayerName(side);
+    return setup_.isComputer(side) ? name + " as " + sideName(side)
+                                   : name + " (" + sideName(side) + ")";
+}
+
 wxString MainFrame::StatusText(const BoardHighlights& highlights) const {
     const wxString reason = describeEndReason(game_);
     switch (game_.status()) {
         case GameStatus::RedWins:
-            return sidebar_->PlayerName(Side::Red) + " (Red) wins\n" + reason;
+            return PlayerLabel(Side::Red) + " wins\n" + reason;
         case GameStatus::BlackWins:
-            return sidebar_->PlayerName(Side::Black) + " (Black) wins\n" + reason;
+            return PlayerLabel(Side::Black) + " wins\n" + reason;
         case GameStatus::Draw:
             return "Draw\n" + reason;
         case GameStatus::Ongoing:
@@ -382,7 +391,7 @@ wxString MainFrame::StatusText(const BoardHighlights& highlights) const {
     }
 
     const Side side = game_.sideToMove();
-    wxString text = sidebar_->PlayerName(side) + " (" + sideName(side) + ")";
+    wxString text = PlayerLabel(side);
     if (setup_.isComputer(side)) {
         return text + " is thinking\u2026";
     }

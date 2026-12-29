@@ -33,7 +33,7 @@ private:
     // a game in progress.
     void StartNewGame();
     void RestartGame();
-    bool ConfirmAbandon();
+    bool ConfirmAbandon(const wxString& question = "Abandon the game in progress?");
     void BeginGame(const GameSetup& setup, Game game = Game());
     // One managed save slot. Saving replaces it; loading replaces the current game only if the
     // file is valid, and otherwise leaves everything as it was.
@@ -62,6 +62,8 @@ private:
     bool CanUndo() const;
     bool CanRedo() const;
     wxString StatusText(const BoardHighlights& highlights) const;
+    // "Player 1 (Black)", or "Computer (Medium) as Red" so a computer's name is not doubly bracketed.
+    wxString PlayerLabel(Side side) const;
 
     Game game_;
     // Fixed for the length of a game; changed only by BeginGame.
