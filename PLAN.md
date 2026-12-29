@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1–2.5 complete. Next: Step 2.6 (draw rules).
+**Status:** Steps 1.1–2.6 complete. Next: Step 2.7 (undo, redo, and move history).
 
 ## Phase 1 — Project foundation
 
@@ -65,7 +65,7 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 **Verify:** Test turn changes and both win conditions.
 
-### Step 2.6: Draw rules
+### Step 2.6: Draw rules (complete)
 - Add position identity, including side to move.
 - Track threefold repetition.
 - Add the 40-move-per-player no-progress rule (80 player moves) and reset it after a capture or promotion.

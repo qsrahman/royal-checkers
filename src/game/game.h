@@ -7,7 +7,21 @@
 
 namespace checkers {
 
-enum class GameStatus { Ongoing, RedWins, BlackWins };
+enum class GameStatus { Ongoing, RedWins, BlackWins, Draw };
+
+// Identity used for repetition detection: the board and the side to move.
+struct PositionKey {
+    Board board;
+    Side sideToMove = Side::Black;
+};
+
+inline bool operator==(const PositionKey& lhs, const PositionKey& rhs) noexcept {
+    return lhs.board == rhs.board && lhs.sideToMove == rhs.sideToMove;
+}
+
+inline bool operator!=(const PositionKey& lhs, const PositionKey& rhs) noexcept {
+    return !(lhs == rhs);
+}
 
 class Game {
 public:
@@ -18,7 +32,8 @@ public:
     const Board& board() const noexcept;
     Side sideToMove() const noexcept;
 
-    // Win by no pieces or by no legal move is detected for either side.
+    // Wins take precedence over draws. A draw is declared after threefold repetition
+    // or 80 consecutive player moves without a capture or promotion.
     GameStatus status() const;
 
     // Empty when the game is over.
@@ -30,8 +45,12 @@ public:
     bool playMove(const Move& move);
 
 private:
+    bool isThreefoldRepetition() const;
+
     Board board_;
     Side sideToMove_ = Side::Black;
+    int noProgressPlies_ = 0;
+    std::vector<PositionKey> positions_;
 };
 
 }  // namespace checkers

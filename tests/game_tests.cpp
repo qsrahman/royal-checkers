@@ -235,5 +235,191 @@ TEST(GameTest, MoveLeavingOpponentWithoutLegalMovesWins) {
     EXPECT_EQ(game.sideToMove(), Side::Red);
 }
 
+TEST(PositionKeyTest, IncludesBoardAndSideToMove) {
+    Board board;
+    board.setPiece({ 4, 3 }, man(Side::Black));
+    board.setPiece({ 5, 4 }, man(Side::Red));
+
+    const PositionKey blackToMove{ board, Side::Black };
+    EXPECT_EQ(blackToMove, (PositionKey{ board, Side::Black }));
+    EXPECT_NE(blackToMove, (PositionKey{ board, Side::Red }));
+
+    Board other = board;
+    other.clearSquare({ 5, 4 });
+    EXPECT_NE(blackToMove, (PositionKey{ other, Side::Black }));
+}
+
+TEST(GameTest, ThreefoldRepetitionDrawsAndIsTerminal) {
+    Board board;
+    board.setPiece({ 0, 1 }, king(Side::Black));
+    board.setPiece({ 7, 6 }, king(Side::Red));
+    Game game(board, Side::Black);
+
+    const Move blackOut = makeMove({ at(0, 1), at(1, 0) });
+    const Move redOut = makeMove({ at(7, 6), at(6, 7) });
+    const Move blackBack = makeMove({ at(1, 0), at(0, 1) });
+    const Move redBack = makeMove({ at(6, 7), at(7, 6) });
+
+    for (int cycle = 0; cycle < 2; ++cycle) {
+        ASSERT_TRUE(game.playMove(blackOut));
+        EXPECT_EQ(game.status(), GameStatus::Ongoing);
+        ASSERT_TRUE(game.playMove(redOut));
+        EXPECT_EQ(game.status(), GameStatus::Ongoing);
+        ASSERT_TRUE(game.playMove(blackBack));
+        EXPECT_EQ(game.status(), GameStatus::Ongoing);
+        ASSERT_TRUE(game.playMove(redBack));
+        if (cycle == 0) {
+            EXPECT_EQ(game.status(), GameStatus::Ongoing);
+        }
+    }
+
+    EXPECT_EQ(game.status(), GameStatus::Draw);
+    EXPECT_TRUE(game.legalMoves().empty());
+    EXPECT_FALSE(game.isLegalMove(blackOut));
+
+    const Board before = game.board();
+    const Side sideBefore = game.sideToMove();
+    EXPECT_FALSE(game.playMove(blackOut));
+    EXPECT_EQ(game.board(), before);
+    EXPECT_EQ(game.sideToMove(), sideBefore);
+}
+
+TEST(GameTest, FortyMoveRuleDrawsAfterEightyNoProgressPlies) {
+    const std::vector<Square> blackCycle = {
+        { 0, 1 }, { 1, 2 }, { 0, 3 }, { 1, 4 }, { 0, 5 }, { 1, 6 }, { 2, 7 },
+        { 3, 6 }, { 2, 5 }, { 3, 4 }, { 2, 3 }, { 3, 2 }, { 2, 1 }, { 1, 0 },
+    };
+    const std::vector<Square> redCycle = {
+        { 7, 2 }, { 6, 3 }, { 7, 4 }, { 6, 5 }, { 5, 6 }, { 4, 5 },
+        { 5, 4 }, { 4, 3 }, { 5, 2 }, { 4, 1 }, { 5, 0 }, { 6, 1 },
+    };
+
+    Board board;
+    board.setPiece(blackCycle.front(), king(Side::Black));
+    board.setPiece(redCycle.front(), king(Side::Red));
+    Game game(board, Side::Black);
+
+    std::size_t blackIndex = 0;
+    std::size_t redIndex = 0;
+    for (int ply = 0; ply < 80; ++ply) {
+        if (ply % 2 == 0) {
+            const std::size_t next = (blackIndex + 1) % blackCycle.size();
+            ASSERT_TRUE(game.playMove(makeMove({ blackCycle[blackIndex], blackCycle[next] })))
+                << "ply " << ply;
+            blackIndex = next;
+        } else {
+            const std::size_t next = (redIndex + 1) % redCycle.size();
+            ASSERT_TRUE(game.playMove(makeMove({ redCycle[redIndex], redCycle[next] })))
+                << "ply " << ply;
+            redIndex = next;
+        }
+        if (ply < 79) {
+            EXPECT_EQ(game.status(), GameStatus::Ongoing) << "ply " << ply;
+        }
+    }
+
+    EXPECT_EQ(game.status(), GameStatus::Draw);
+    EXPECT_TRUE(game.legalMoves().empty());
+
+    const Move nextMove =
+        makeMove({ blackCycle[blackIndex], blackCycle[(blackIndex + 1) % blackCycle.size()] });
+    EXPECT_FALSE(game.isLegalMove(nextMove));
+
+    const Board before = game.board();
+    const Side sideBefore = game.sideToMove();
+    EXPECT_FALSE(game.playMove(nextMove));
+    EXPECT_EQ(game.board(), before);
+    EXPECT_EQ(game.sideToMove(), sideBefore);
+}
+
+TEST(GameTest, CaptureResetsNoProgressCounter) {
+    const std::vector<Square> blackCycle = {
+        { 0, 1 }, { 1, 2 }, { 0, 3 }, { 1, 4 }, { 0, 5 }, { 1, 6 }, { 2, 7 },
+        { 3, 6 }, { 2, 5 }, { 3, 4 }, { 2, 3 }, { 3, 2 }, { 2, 1 }, { 1, 0 },
+    };
+    const std::vector<Square> redCycle = {
+        { 7, 2 }, { 6, 3 }, { 7, 4 }, { 6, 5 }, { 5, 6 }, { 4, 5 },
+        { 5, 4 }, { 4, 3 }, { 5, 2 }, { 4, 1 }, { 5, 0 }, { 6, 1 },
+    };
+
+    Board board;
+    board.setPiece({ 2, 3 }, king(Side::Black));
+    board.setPiece({ 1, 2 }, man(Side::Red));
+    board.setPiece(redCycle.front(), king(Side::Red));
+    Game game(board, Side::Black);
+
+    const Move capture = makeMove({ at(2, 3), at(0, 1) }, { man(Side::Red) });
+    ASSERT_TRUE(game.isLegalMove(capture));
+    ASSERT_TRUE(game.playMove(capture));
+    EXPECT_EQ(game.sideToMove(), Side::Red);
+    EXPECT_EQ(game.status(), GameStatus::Ongoing);
+
+    std::size_t blackIndex = 0;
+    std::size_t redIndex = 0;
+    for (int ply = 0; ply < 80; ++ply) {
+        if (ply % 2 == 0) {
+            const std::size_t next = (redIndex + 1) % redCycle.size();
+            ASSERT_TRUE(game.playMove(makeMove({ redCycle[redIndex], redCycle[next] })))
+                << "ply " << ply;
+            redIndex = next;
+        } else {
+            const std::size_t next = (blackIndex + 1) % blackCycle.size();
+            ASSERT_TRUE(game.playMove(makeMove({ blackCycle[blackIndex], blackCycle[next] })))
+                << "ply " << ply;
+            blackIndex = next;
+        }
+        if (ply < 79) {
+            EXPECT_EQ(game.status(), GameStatus::Ongoing) << "ply " << ply;
+        }
+    }
+
+    EXPECT_EQ(game.status(), GameStatus::Draw);
+}
+
+TEST(GameTest, PromotionResetsNoProgressCounter) {
+    const std::vector<Square> topCycle = {
+        { 0, 1 }, { 1, 2 }, { 0, 3 }, { 1, 4 }, { 0, 5 }, { 1, 6 }, { 2, 7 },
+        { 3, 6 }, { 2, 5 }, { 3, 4 }, { 2, 3 }, { 3, 2 }, { 2, 1 }, { 1, 0 },
+    };
+    const std::vector<Square> bottomCycle = {
+        { 7, 2 }, { 6, 3 }, { 7, 4 }, { 6, 5 }, { 5, 6 }, { 4, 5 },
+        { 5, 4 }, { 4, 3 }, { 5, 2 }, { 4, 1 }, { 5, 0 }, { 6, 1 },
+    };
+
+    Board board;
+    board.setPiece({ 6, 1 }, man(Side::Black));
+    board.setPiece(topCycle.front(), king(Side::Red));
+    Game game(board, Side::Black);
+
+    const Move promotion = ordinary(6, 1, 7, 2, true);
+    ASSERT_TRUE(game.isLegalMove(promotion));
+    ASSERT_TRUE(game.playMove(promotion));
+    EXPECT_EQ(game.sideToMove(), Side::Red);
+    EXPECT_EQ(game.status(), GameStatus::Ongoing);
+    ASSERT_TRUE(game.board().pieceAt({ 7, 2 }).has_value());
+    EXPECT_EQ(*game.board().pieceAt({ 7, 2 }), king(Side::Black));
+
+    std::size_t topIndex = 0;
+    std::size_t bottomIndex = 0;
+    for (int ply = 0; ply < 80; ++ply) {
+        if (ply % 2 == 0) {
+            const std::size_t next = (topIndex + 1) % topCycle.size();
+            ASSERT_TRUE(game.playMove(makeMove({ topCycle[topIndex], topCycle[next] })))
+                << "ply " << ply;
+            topIndex = next;
+        } else {
+            const std::size_t next = (bottomIndex + 1) % bottomCycle.size();
+            ASSERT_TRUE(game.playMove(makeMove({ bottomCycle[bottomIndex], bottomCycle[next] })))
+                << "ply " << ply;
+            bottomIndex = next;
+        }
+        if (ply < 79) {
+            EXPECT_EQ(game.status(), GameStatus::Ongoing) << "ply " << ply;
+        }
+    }
+
+    EXPECT_EQ(game.status(), GameStatus::Draw);
+}
+
 }  // namespace
 }  // namespace checkers

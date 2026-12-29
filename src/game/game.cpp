@@ -6,6 +6,8 @@ namespace checkers {
 
 namespace {
 
+constexpr int kNoProgressDrawPlies = 80;
+
 Side otherSide(Side side) noexcept {
     return side == Side::Red ? Side::Black : Side::Red;
 }
@@ -18,7 +20,9 @@ GameStatus winStatus(Side winner) noexcept {
 
 Game::Game() : Game(Board::startingPosition(), Side::Black) {}
 
-Game::Game(Board board, Side sideToMove) : board_(std::move(board)), sideToMove_(sideToMove) {}
+Game::Game(Board board, Side sideToMove) : board_(std::move(board)), sideToMove_(sideToMove) {
+    positions_.push_back({ board_, sideToMove_ });
+}
 
 const Board& Game::board() const noexcept {
     return board_;
@@ -39,6 +43,9 @@ GameStatus Game::status() const {
     }
     if (generateLegalMoves(board_, sideToMove_).empty()) {
         return winStatus(opponent);
+    }
+    if (isThreefoldRepetition() || noProgressPlies_ >= kNoProgressDrawPlies) {
+        return GameStatus::Draw;
     }
     return GameStatus::Ongoing;
 }
@@ -65,9 +72,29 @@ bool Game::playMove(const Move& move) {
         return false;
     }
 
+    // Draw rules only apply between complete turns, never mid-capture sequence.
     board_ = applyMove(board_, move);
+    if (move.isCapture() || move.promoted) {
+        noProgressPlies_ = 0;
+    } else {
+        ++noProgressPlies_;
+    }
     sideToMove_ = otherSide(sideToMove_);
+    positions_.push_back({ board_, sideToMove_ });
     return true;
+}
+
+bool Game::isThreefoldRepetition() const {
+    int occurrences = 0;
+    const PositionKey current{ board_, sideToMove_ };
+    for (const PositionKey& position : positions_) {
+        if (position == current) {
+            if (++occurrences >= 3) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 }  // namespace checkers
