@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1–3.3 complete (full games to a win or draw and window resizing were not played through by hand; engine coverage is in the unit tests). Next: Step 4.1 (AI search baseline).
+**Status:** Steps 1.1–3.3 complete, plus a UI/UX pass pulled forward from Steps 5.4–5.5 (menus and shortcuts, game-over reason, last-move highlight, square numbers, slide animation, sidebar polish). Next: Step 4.1 (AI search baseline).
 
 ## Phase 1 — Project foundation
 

@@ -14,6 +14,26 @@ Move makeMove(std::vector<Square> path, std::vector<Piece> captured = {}) {
     return move;
 }
 
+TEST(GameTextTest, DescribesEachEndReason) {
+    EXPECT_EQ(describeEndReason(Game()), "");
+
+    Board board;
+    board.setPiece({ 2, 1 }, Piece{ Side::Black, PieceType::Man });
+    EXPECT_EQ(describeEndReason(Game(board, Side::Black)), "Red has no pieces left");
+
+    Board blocked;
+    blocked.setPiece({ 7, 0 }, Piece{ Side::Red, PieceType::Man });
+    blocked.setPiece({ 6, 1 }, Piece{ Side::Black, PieceType::Man });
+    blocked.setPiece({ 5, 2 }, Piece{ Side::Black, PieceType::Man });
+    EXPECT_EQ(describeEndReason(Game(blocked, Side::Red)), "Red has no legal moves");
+
+    Board kings;
+    kings.setPiece({ 0, 1 }, Piece{ Side::Black, PieceType::King });
+    kings.setPiece({ 7, 0 }, Piece{ Side::Red, PieceType::King });
+    EXPECT_EQ(describeEndReason(Game(kings, Side::Black, 80)),
+              "40 moves each without a capture or crowning");
+}
+
 TEST(GameTextTest, NamesTheSides) {
     EXPECT_STREQ(sideName(Side::Black), "Black");
     EXPECT_STREQ(sideName(Side::Red), "Red");

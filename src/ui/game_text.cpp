@@ -23,6 +23,24 @@ std::string describeMove(const Move& move) {
     return text;
 }
 
+std::string describeEndReason(const Game& game) {
+    // Only meaningful for wins: the loser is the side the winner is not.
+    const Side loser = game.status() == GameStatus::RedWins ? Side::Black : Side::Red;
+    switch (game.endReason()) {
+        case EndReason::None:
+            return "";
+        case EndReason::NoPieces:
+            return std::string(sideName(loser)) + " has no pieces left";
+        case EndReason::NoMoves:
+            return std::string(sideName(loser)) + " has no legal moves";
+        case EndReason::Repetition:
+            return "The same position occurred three times";
+        case EndReason::NoProgress:
+            return "40 moves each without a capture or crowning";
+    }
+    return "";
+}
+
 int piecesCapturedBy(const Board& board, Side capturer) {
     const Side opponent = capturer == Side::Red ? Side::Black : Side::Red;
     return Board::startingPosition().countPieces(opponent) - board.countPieces(opponent);

@@ -10,6 +10,9 @@ namespace checkers {
 
 enum class GameStatus { Ongoing, RedWins, BlackWins, Draw };
 
+// Why a finished game ended. A game with no pieces or no moves is a win; the other two are draws.
+enum class EndReason { None, NoPieces, NoMoves, Repetition, NoProgress };
+
 // Identity used for repetition detection: the board and the side to move.
 struct PositionKey {
     Board board;
@@ -64,6 +67,8 @@ public:
     // Wins take precedence over draws. A draw is declared after threefold repetition
     // or 80 consecutive player moves without a capture or promotion.
     GameStatus status() const noexcept;
+    // EndReason::None while the game is ongoing.
+    EndReason endReason() const noexcept;
 
     // Empty when the game is over.
     const std::vector<Move>& legalMoves() const noexcept;
@@ -85,6 +90,8 @@ public:
 
     // Applied turns in order, excluding the redo branch.
     std::vector<HistoryEntry> moveHistory() const;
+    // The most recently applied turn, or nullptr at the start of the game.
+    const Move* lastMove() const noexcept;
 
 private:
     // Status and legal moves are fixed once a state exists, so they are computed once when

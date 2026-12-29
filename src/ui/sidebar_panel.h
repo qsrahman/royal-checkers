@@ -1,5 +1,6 @@
 #pragma once
 
+#include <wx/listctrl.h>
 #include <wx/wx.h>
 
 #include <functional>
@@ -11,6 +12,13 @@
 
 namespace checkers {
 
+// One full move in the history: Black's turn and Red's reply (empty until played).
+struct HistoryRow {
+    wxString number;
+    wxString black;
+    wxString red;
+};
+
 // Everything the sidebar displays. The owner derives it from the game.
 struct SidebarState {
     wxString status;
@@ -18,7 +26,7 @@ struct SidebarState {
     std::optional<Side> activeSide;
     int blackCaptured = 0;
     int redCaptured = 0;
-    std::vector<wxString> history;
+    std::vector<HistoryRow> history;
     bool canUndo = false;
     bool canRedo = false;
 };
@@ -44,16 +52,19 @@ public:
 private:
     struct PlayerRow {
         wxStaticText* marker = nullptr;
+        wxStaticText* color = nullptr;
         wxTextCtrl* name = nullptr;
         wxStaticText* captured = nullptr;
     };
 
-    wxSizer* BuildPlayerRow(PlayerRow& row, const wxString& colorName, const wxString& defaultName);
+    wxSizer* BuildPlayerRow(PlayerRow& row, Side side, const wxString& defaultName);
+    void SetActive(PlayerRow& row, bool active);
+    void FitHistoryColumns();
 
     PlayerRow black_;
     PlayerRow red_;
     wxStaticText* status_ = nullptr;
-    wxListBox* history_ = nullptr;
+    wxListCtrl* history_ = nullptr;
     wxButton* undoButton_ = nullptr;
     wxButton* redoButton_ = nullptr;
 

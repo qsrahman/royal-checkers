@@ -5,6 +5,7 @@ add_executable(royal_checkers_tests
     game_text_tests.cpp
     move_selector_tests.cpp
     rules_tests.cpp
+    slide_timing_tests.cpp
 )
 
 target_link_libraries(royal_checkers_tests PRIVATE royal_checkers_ui_logic GTest::gtest_main)

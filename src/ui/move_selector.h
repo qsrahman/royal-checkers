@@ -14,6 +14,8 @@ struct BoardHighlights {
     std::optional<Square> selected;
     std::vector<Square> destinations;
     bool destinationsAreCaptures = false;
+    // Squares touched by the most recent turn: its origin and every landing.
+    std::vector<Square> lastMove;
     // While nothing is selected and a capture is mandatory: the pieces that may capture.
     std::vector<Square> mustCapture;
 };
@@ -35,6 +37,9 @@ public:
     bool isMidJump() const noexcept { return !path_.empty(); }
 
     void reset() noexcept;
+
+    // Whether clicking `square` would do something: pick a piece, or choose a landing.
+    bool isActionable(const Game& game, Square square) const;
 
     BoardHighlights highlights(const Game& game) const;
 

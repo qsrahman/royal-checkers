@@ -267,6 +267,60 @@ TEST(GameTest, CaptureRequiredFollowsTheLegalTurns) {
     EXPECT_FALSE(Game(finished, Side::Black).captureRequired());
 }
 
+TEST(GameTest, LastMoveTracksTheAppliedTurn) {
+    Game game;
+    EXPECT_EQ(game.lastMove(), nullptr);
+
+    const Move first = makeMove({ at(2, 1), at(3, 2) });
+    ASSERT_TRUE(game.playMove(first));
+    ASSERT_NE(game.lastMove(), nullptr);
+    EXPECT_EQ(*game.lastMove(), first);
+
+    ASSERT_TRUE(game.undo());
+    EXPECT_EQ(game.lastMove(), nullptr);
+    ASSERT_TRUE(game.redo());
+    EXPECT_EQ(*game.lastMove(), first);
+}
+
+TEST(GameTest, EndReasonDistinguishesEachWayAGameEnds) {
+    EXPECT_EQ(Game().endReason(), EndReason::None);
+
+    Board noPieces;
+    noPieces.setPiece(at(2, 1), man(Side::Black));
+    EXPECT_EQ(Game(noPieces, Side::Black).endReason(), EndReason::NoPieces);
+
+    // Red is blocked in its corner, so it has pieces but no legal move.
+    Board blocked;
+    blocked.setPiece(at(7, 0), man(Side::Red));
+    blocked.setPiece(at(6, 1), man(Side::Black));
+    blocked.setPiece(at(5, 2), man(Side::Black));
+    const Game noMoves(blocked, Side::Red);
+    EXPECT_EQ(noMoves.status(), GameStatus::BlackWins);
+    EXPECT_EQ(noMoves.endReason(), EndReason::NoMoves);
+
+    Board kings;
+    kings.setPiece(at(0, 1), king(Side::Black));
+    kings.setPiece(at(7, 0), king(Side::Red));
+    EXPECT_EQ(Game(kings, Side::Black, 80).endReason(), EndReason::NoProgress);
+}
+
+TEST(GameTest, EndReasonReportsRepetition) {
+    Board board;
+    board.setPiece({ 0, 1 }, king(Side::Black));
+    board.setPiece({ 7, 6 }, king(Side::Red));
+    Game game(board, Side::Black);
+    const Move blackOut = makeMove({ at(0, 1), at(1, 0) });
+    const Move redOut = makeMove({ at(7, 6), at(6, 7) });
+    const Move blackBack = makeMove({ at(1, 0), at(0, 1) });
+    const Move redBack = makeMove({ at(6, 7), at(7, 6) });
+    for (int cycle = 0; cycle < 2; ++cycle) {
+        for (const Move& move : { blackOut, redOut, blackBack, redBack }) {
+            ASSERT_TRUE(game.playMove(move));
+        }
+    }
+    EXPECT_EQ(game.endReason(), EndReason::Repetition);
+}
+
 TEST(TurnStateTest, ApplyTurnSwitchesSideAndCountsNoProgress) {
     Game game;
     const Move move = game.legalMoves().front();

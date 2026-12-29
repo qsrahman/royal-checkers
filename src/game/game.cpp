@@ -77,6 +77,24 @@ GameStatus Game::status() const noexcept {
     return currentState().status;
 }
 
+EndReason Game::endReason() const noexcept {
+    const Snapshot& current = currentState();
+    switch (current.status) {
+        case GameStatus::Ongoing:
+            return EndReason::None;
+        case GameStatus::Draw:
+            return current.state.noProgressPlies >= kNoProgressDrawPlies ? EndReason::NoProgress
+                                                                         : EndReason::Repetition;
+        case GameStatus::RedWins:
+        case GameStatus::BlackWins:
+            break;
+    }
+    const Board& board = current.state.board;
+    return board.countPieces(Side::Red) == 0 || board.countPieces(Side::Black) == 0
+               ? EndReason::NoPieces
+               : EndReason::NoMoves;
+}
+
 const std::vector<Move>& Game::legalMoves() const noexcept {
     return currentState().legal;
 }
@@ -138,6 +156,10 @@ std::vector<HistoryEntry> Game::moveHistory() const {
         history.push_back({ states_[i].state.sideToMove, moves_[i] });
     }
     return history;
+}
+
+const Move* Game::lastMove() const noexcept {
+    return currentIndex_ > 0 ? &moves_[currentIndex_ - 1] : nullptr;
 }
 
 const Game::Snapshot& Game::currentState() const noexcept {

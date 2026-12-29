@@ -14,6 +14,7 @@ public:
     MainFrame();
 
 private:
+    void BuildMenuBar();
     void OnSquareClicked(Square square);
     void OnUndo();
     void OnRedo();
@@ -21,7 +22,13 @@ private:
     // Every change to the game (move played, undo, redo, new game) goes through here so
     // that nothing stale, such as a partial selection, survives it.
     void OnGameChanged();
+    // Runs once a played move has finished sliding into place.
+    void OnMoveShown();
+    void ShowGameOver();
     void RefreshView();
+
+    bool CanUndo() const;
+    bool CanRedo() const;
     wxString StatusText(const BoardHighlights& highlights) const;
 
     Game game_;

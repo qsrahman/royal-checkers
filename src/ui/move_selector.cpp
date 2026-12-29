@@ -75,8 +75,21 @@ MoveSelector::Outcome MoveSelector::click(const Game& game, Square square) {
     return Outcome::Ignored;
 }
 
+bool MoveSelector::isActionable(const Game& game, Square square) const {
+    for (const Move& move : candidates(game)) {
+        if (move.landings[path_.size()] == square) {
+            return true;
+        }
+    }
+    return !isMidJump() && canMoveFrom(game, square);
+}
+
 BoardHighlights MoveSelector::highlights(const Game& game) const {
     BoardHighlights result;
+    if (const Move* last = game.lastMove()) {
+        result.lastMove.push_back(last->from);
+        result.lastMove.insert(result.lastMove.end(), last->landings.begin(), last->landings.end());
+    }
     const std::vector<Move> options = candidates(game);
 
     if (!options.empty()) {

@@ -3,17 +3,23 @@
 #include <wx/dcclient.h>
 #include <wx/graphics.h>
 
+#include <wx/settings.h>
+
+#include <cmath>
+#include <cstdlib>
 #include <memory>
 #include <utility>
 
+#include "game/rules.h"
 #include "ui/board_layout.h"
+#include "ui/game_text.h"
+#include "ui/slide_timing.h"
 
 namespace checkers {
 
 namespace {
 
 // Palette from the "Classic Maple & Walnut" direction recorded in DECISIONS.md.
-const wxColour kWindowBackground(0xE9, 0xE0, 0xD0);
 const wxColour kFrameLight(0x4A, 0x2A, 0x18);
 const wxColour kFrameDark(0x2F, 0x1A, 0x0E);
 const wxColour kFrameEdge(0x8A, 0x5A, 0x35);
@@ -34,7 +40,13 @@ const wxColour kSelectGold(0xFF, 0xD2, 0x4A);
 const wxColour kMoveMark(0xF4, 0xEA, 0xCF);
 const wxColour kCaptureMark(0xFF, 0x7A, 0x3D);
 
+const wxColour kLastMoveFill(0xFF, 0xD2, 0x4A, 60);
+const wxColour kLastMoveEdge(0xFF, 0xD2, 0x4A, 170);
+const wxColour kSquareNumber(0xF4, 0xEA, 0xCF, 150);
+
 constexpr double kPieceRadius = 25.0;
+constexpr double kMsPerSlideStep = 140.0;
+constexpr int kSlideTimerMs = 15;
 
 wxGraphicsPen strokePen(wxGraphicsContext& gc, const wxColour& colour, double width) {
     return gc.CreatePen(wxGraphicsPenInfo(colour).Width(width));
@@ -88,7 +100,37 @@ void drawSquares(wxGraphicsContext& gc, const BoardLayout& layout) {
     }
 }
 
-void drawSquareCenter(const BoardLayout& layout, Square square, double& cx, double& cy) {
+// Marks the squares of the previous turn, with an inset outline so it is not color alone.
+void drawLastMove(wxGraphicsContext& gc, const BoardLayout& layout,
+                  const std::vector<Square>& squares) {
+    constexpr double size = BoardLayout::kSquareSize;
+    gc.SetBrush(wxBrush(kLastMoveFill));
+    gc.SetPen(strokePen(gc, kLastMoveEdge, 2.0));
+    for (const Square square : squares) {
+        double x = 0.0;
+        double y = 0.0;
+        layout.squareOrigin(square, x, y);
+        gc.DrawRectangle(x + 3, y + 3, size - 6, size - 6);
+    }
+}
+
+void drawSquareNumbers(wxGraphicsContext& gc, const BoardLayout& layout) {
+    gc.SetFont(wxFont(wxFontInfo(9).Family(wxFONTFAMILY_SWISS)), kSquareNumber);
+    for (int row = 0; row < kBoardSize; ++row) {
+        for (int col = 0; col < kBoardSize; ++col) {
+            const Square square{ row, col };
+            if (!isPlayableSquare(square)) {
+                continue;
+            }
+            double x = 0.0;
+            double y = 0.0;
+            layout.squareOrigin(square, x, y);
+            gc.DrawText(wxString::Format("%d", squareNumber(square)), x + 4, y + 3);
+        }
+    }
+}
+
+void squareCenter(const BoardLayout& layout, Square square, double& cx, double& cy) {
     layout.squareOrigin(square, cx, cy);
     cx += BoardLayout::kSquareSize / 2;
     cy += BoardLayout::kSquareSize / 2;
@@ -105,14 +147,14 @@ void drawHighlights(wxGraphicsContext& gc, const BoardLayout& layout,
     for (const Square square : highlights.mustCapture) {
         double cx = 0.0;
         double cy = 0.0;
-        drawSquareCenter(layout, square, cx, cy);
+        squareCenter(layout, square, cx, cy);
         gc.DrawEllipse(cx - 29, cy - 29, 58, 58);
     }
 
     if (highlights.selected.has_value()) {
         double cx = 0.0;
         double cy = 0.0;
-        drawSquareCenter(layout, *highlights.selected, cx, cy);
+        squareCenter(layout, *highlights.selected, cx, cy);
         gc.SetPen(strokePen(gc, kSelectGold, 4.0));
         gc.DrawEllipse(cx - 29, cy - 29, 58, 58);
     }
@@ -121,7 +163,7 @@ void drawHighlights(wxGraphicsContext& gc, const BoardLayout& layout,
     for (const Square square : highlights.destinations) {
         double cx = 0.0;
         double cy = 0.0;
-        drawSquareCenter(layout, square, cx, cy);
+        squareCenter(layout, square, cx, cy);
         gc.SetPen(strokePen(gc, markColour, 3.0));
         gc.DrawEllipse(cx - 16, cy - 16, 32, 32);
         gc.SetBrush(wxBrush(markColour));
@@ -198,18 +240,98 @@ void drawPieces(wxGraphicsContext& gc, const BoardLayout& layout, const Board& b
 
 }  // namespace
 
-BoardPanel::BoardPanel(wxWindow* parent) : wxPanel(parent, wxID_ANY) {
+BoardPanel::BoardPanel(wxWindow* parent) : wxPanel(parent, wxID_ANY), slideTimer_(this) {
     SetBackgroundStyle(wxBG_STYLE_PAINT);
     SetMinSize(wxSize(320, 320));
     Bind(wxEVT_PAINT, &BoardPanel::OnPaint, this);
     Bind(wxEVT_SIZE, &BoardPanel::OnSize, this);
     Bind(wxEVT_LEFT_DOWN, &BoardPanel::OnLeftDown, this);
+    Bind(wxEVT_MOTION, &BoardPanel::OnMotion, this);
+    Bind(wxEVT_LEAVE_WINDOW, &BoardPanel::OnLeaveWindow, this);
+    Bind(wxEVT_TIMER, &BoardPanel::OnTimer, this);
 }
 
 void BoardPanel::SetView(const Board& board, const BoardHighlights& highlights) {
     board_ = board;
     highlights_ = highlights;
     Refresh();
+    UpdateCursor(ScreenToClient(wxGetMousePosition()));
+}
+
+void BoardPanel::SetShowSquareNumbers(bool show) {
+    showSquareNumbers_ = show;
+    Refresh();
+}
+
+void BoardPanel::SetClickableQuery(std::function<bool(Square)> query) {
+    isClickable_ = std::move(query);
+}
+
+void BoardPanel::StartSlide(const Board& start, const std::vector<Square>& path,
+                            std::function<void()> onDone) {
+    FinishSlide();
+    const auto mover = path.empty() ? std::nullopt : start.pieceAt(path.front());
+    if (!mover.has_value() || path.size() < 2) {
+        if (onDone) {
+            onDone();
+        }
+        return;
+    }
+    slide_ = Slide{ start, *mover, path, std::move(onDone) };
+    slideClock_.Start();
+    slideTimer_.Start(kSlideTimerMs);
+    Refresh();
+}
+
+void BoardPanel::FinishSlide() {
+    if (!slide_.has_value()) {
+        return;
+    }
+    slideTimer_.Stop();
+    std::function<void()> onDone = std::move(slide_->onDone);
+    slide_.reset();
+    Refresh();
+    UpdateCursor(ScreenToClient(wxGetMousePosition()));
+    if (onDone) {
+        onDone();
+    }
+}
+
+void BoardPanel::OnTimer(wxTimerEvent&) {
+    if (!slide_.has_value()) {
+        slideTimer_.Stop();
+        return;
+    }
+    const int steps = static_cast<int>(slide_->path.size()) - 1;
+    if (slideProgress(static_cast<double>(slideClock_.Time()), steps, kMsPerSlideStep).finished) {
+        FinishSlide();
+    } else {
+        Refresh();
+    }
+}
+
+void BoardPanel::UpdateCursor(const wxPoint& position) {
+    bool hand = false;
+    if (isClickable_ && !slide_.has_value() && GetClientRect().Contains(position)) {
+        const wxSize size = GetClientSize();
+        const BoardLayout layout(size.GetWidth(), size.GetHeight(), flipped_);
+        const auto square = layout.squareAt(position.x, position.y);
+        hand = square.has_value() && isClickable_(*square);
+    }
+    if (hand != handCursor_) {
+        handCursor_ = hand;
+        SetCursor(hand ? wxCursor(wxCURSOR_HAND) : wxNullCursor);
+    }
+}
+
+void BoardPanel::OnMotion(wxMouseEvent& event) {
+    UpdateCursor(event.GetPosition());
+    event.Skip();
+}
+
+void BoardPanel::OnLeaveWindow(wxMouseEvent& event) {
+    UpdateCursor(wxPoint(-1, -1));
+    event.Skip();
 }
 
 void BoardPanel::SetSquareClickHandler(std::function<void(Square)> handler) {
@@ -229,7 +351,7 @@ void BoardPanel::OnPaint(wxPaintEvent&) {
     }
 
     const wxSize size = GetClientSize();
-    gc->SetBrush(wxBrush(kWindowBackground));
+    gc->SetBrush(wxBrush(wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOW)));
     gc->SetPen(wxNullPen);
     gc->DrawRectangle(0, 0, size.GetWidth(), size.GetHeight());
 
@@ -239,11 +361,46 @@ void BoardPanel::OnPaint(wxPaintEvent&) {
 
     drawFrame(*gc);
     drawSquares(*gc, layout);
-    drawHighlights(*gc, layout, highlights_);
-    drawPieces(*gc, layout, board_);
+    if (showSquareNumbers_) {
+        drawSquareNumbers(*gc, layout);
+    }
+    drawLastMove(*gc, layout, highlights_.lastMove);
+
+    if (!slide_.has_value()) {
+        drawHighlights(*gc, layout, highlights_);
+        drawPieces(*gc, layout, board_);
+        return;
+    }
+
+    // Mid-slide: the start board without the mover and without the pieces already jumped.
+    const std::vector<Square>& path = slide_->path;
+    const int steps = static_cast<int>(path.size()) - 1;
+    const SlideProgress progress =
+        slideProgress(static_cast<double>(slideClock_.Time()), steps, kMsPerSlideStep);
+    Board shown = slide_->start;
+    shown.clearSquare(path.front());
+    for (int i = 0; i <= progress.segment; ++i) {
+        const Square from = path[static_cast<std::size_t>(i)];
+        const Square to = path[static_cast<std::size_t>(i) + 1];
+        const bool jumped = std::abs(to.row - from.row) == 2;
+        if (jumped && (i < progress.segment || progress.fraction >= 0.5)) {
+            shown.clearSquare(capturedSquare(from, to));
+        }
+    }
+    drawPieces(*gc, layout, shown);
+
+    double fromX = 0.0;
+    double fromY = 0.0;
+    double toX = 0.0;
+    double toY = 0.0;
+    squareCenter(layout, path[static_cast<std::size_t>(progress.segment)], fromX, fromY);
+    squareCenter(layout, path[static_cast<std::size_t>(progress.segment) + 1], toX, toY);
+    const double t = easeInOut(progress.fraction);
+    drawPiece(*gc, fromX + (toX - fromX) * t, fromY + (toY - fromY) * t, slide_->mover);
 }
 
 void BoardPanel::OnLeftDown(wxMouseEvent& event) {
+    SetFocus();  // Takes keyboard focus from the name fields so Edit shortcuts reach the game.
     if (!onSquareClicked_) {
         return;
     }

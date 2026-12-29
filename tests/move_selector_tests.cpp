@@ -151,6 +151,47 @@ TEST(MoveSelectorTest, StaleSelectionIsDroppedWhenThePositionChanges) {
     EXPECT_EQ(selector.click(other, at(0, 1)), Outcome::Selected);
 }
 
+TEST(MoveSelectorTest, IsActionableMatchesWhatAClickWouldDo) {
+    const Game game;
+    MoveSelector selector;
+
+    EXPECT_TRUE(selector.isActionable(game, at(2, 1)));
+    EXPECT_FALSE(selector.isActionable(game, at(0, 1)));  // blocked piece
+    EXPECT_FALSE(selector.isActionable(game, at(5, 0)));  // opponent piece
+    EXPECT_FALSE(selector.isActionable(game, at(3, 0)));  // empty, nothing selected
+
+    ASSERT_EQ(selector.click(game, at(2, 1)), Outcome::Selected);
+    EXPECT_TRUE(selector.isActionable(game, at(3, 0)));  // destination
+    EXPECT_TRUE(selector.isActionable(game, at(2, 1)));  // deselect
+    EXPECT_TRUE(selector.isActionable(game, at(2, 3)));  // switch piece
+    EXPECT_FALSE(selector.isActionable(game, at(4, 5)));
+}
+
+TEST(MoveSelectorTest, MidJumpOnlyTheNextLandingIsActionable) {
+    Board board;
+    board.setPiece(at(2, 1), man(Side::Black));
+    board.setPiece(at(3, 2), man(Side::Red));
+    board.setPiece(at(5, 4), man(Side::Red));
+    board.setPiece(at(0, 5), man(Side::Black));
+    const Game game(board, Side::Black);
+    MoveSelector selector;
+    selector.click(game, at(2, 1));
+    selector.click(game, at(4, 3));
+
+    EXPECT_TRUE(selector.isActionable(game, at(6, 5)));
+    EXPECT_FALSE(selector.isActionable(game, at(4, 3)));
+    EXPECT_FALSE(selector.isActionable(game, at(0, 5)));
+}
+
+TEST(MoveSelectorTest, HighlightsIncludeTheLastTurnsSquares) {
+    Game game;
+    MoveSelector selector;
+    EXPECT_TRUE(selector.highlights(game).lastMove.empty());
+
+    ASSERT_TRUE(game.playMove(makeMove({ at(2, 1), at(3, 2) })));
+    EXPECT_EQ(selector.highlights(game).lastMove, (std::vector<Square>{ at(2, 1), at(3, 2) }));
+}
+
 TEST(MoveSelectorTest, FinishedGameAcceptsNoClicks) {
     Board board;
     board.setPiece(at(2, 1), man(Side::Black));
