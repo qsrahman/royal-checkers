@@ -88,7 +88,17 @@ The release build should create:
 
 Packaging details and signing/notarization status must be documented by the release workflow. Signing and notarization require appropriate Apple developer credentials; a generated DMG must not be described as notarized unless notarization has actually succeeded.
 
-The current development build is not yet self-contained: it links Homebrew wxWidgets dylibs by absolute path. Bundling the runtime libraries into the `.app` is part of Step 6.1.
+### Building the self-contained app
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+cmake --install build --prefix dist
+```
+
+`dist/RoyalCheckers.app` contains the Homebrew wxWidgets libraries it needs (`Contents/Frameworks`, install names rewritten to `@executable_path`), the sounds and icon (`Contents/Resources`), and is signed ad hoc so it launches on Apple Silicon. It can be moved anywhere and runs without Homebrew installed. Check it with `otool -L dist/RoyalCheckers.app/Contents/MacOS/RoyalCheckers`: only system libraries and `@executable_path` entries should appear.
+
+Limits: ad hoc signing is not Developer ID signing and the app is not notarized, so Gatekeeper warns on another Mac (right-click > Open the first time). The bundled libraries are built for the macOS release recorded as `ROYAL_CHECKERS_MIN_MACOS` (default 27.0, the Homebrew build used here), which is also written to `Info.plist`. The disk image is Step 6.2.
 
 ## Project structure
 

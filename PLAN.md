@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1–3.3, 4.1–4.5 and 5.1–5.5 complete (Phase 5 done), plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Phase 6 (Step 6.1).
+**Status:** Steps 1.1–3.3, 4.1–4.5, 5.1–5.5, and 6.1 complete (Phase 5 done), plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Step 6.2 (DMG).
 
 ## Phase 1 — Project foundation
 
@@ -199,7 +199,7 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 ## Phase 6 — Release
 
-### Step 6.1: macOS application bundle
+### Step 6.1: macOS application bundle (complete)
 - Configure bundle metadata, icon (licensed and attributed), version, and resource locations.
 - Ensure runtime dependencies and assets are available in the bundle: copy the Homebrew wxWidgets dylibs into the bundle and rewrite install names/rpaths as needed.
 - Test launching outside the build directory.
