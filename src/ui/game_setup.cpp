@@ -19,10 +19,14 @@ bool undoTurns(Game& game, const GameSetup& setup) {
     }
     // After undoing a turn the side to move is the side that played it, so stop once the
     // undone turn was the human's.
-    do {
-        game.undo();
-    } while (setup.isComputer(game.sideToMove()));
-    return true;
+    bool undone = false;
+    while (game.undo()) {
+        undone = true;
+        if (!setup.isComputer(game.sideToMove())) {
+            break;
+        }
+    }
+    return undone;
 }
 
 bool redoTurns(Game& game, const GameSetup& setup) {

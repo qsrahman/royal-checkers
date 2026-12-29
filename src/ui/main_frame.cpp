@@ -137,13 +137,16 @@ void MainFrame::OnSquareClicked(Square square) {
 }
 
 void MainFrame::OnUndo() {
-    boardPanel_->FinishSlide();
+    // The move that is sliding is about to be taken back, so skip what normally follows it:
+    // the game-over dialog for a game that is no longer over, or a search for the computer.
+    boardPanel_->CancelSlide();
     // A partly chosen multi-jump is not a turn yet, so Undo first takes it back.
     if (selector_.isMidJump()) {
         selector_.reset();
         RefreshView();
     } else if (undoTurns(game_, setup_)) {
         OnGameChanged();
+        RequestAiMoveIfDue();
     }
 }
 
@@ -151,6 +154,7 @@ void MainFrame::OnRedo() {
     boardPanel_->FinishSlide();
     if (redoTurns(game_, setup_)) {
         OnGameChanged();
+        RequestAiMoveIfDue();
     }
 }
 
@@ -191,6 +195,7 @@ void MainFrame::BeginGame(const GameSetup& setup) {
     // The human sits at the bottom: Black's side is at the top unless Black is the human.
     boardPanel_->SetFlipped(setup_.computer && setup_.computer->side == Side::Red);
     OnGameChanged();
+    RequestAiMoveIfDue();
 }
 
 void MainFrame::OnGameChanged() {
@@ -199,33 +204,35 @@ void MainFrame::OnGameChanged() {
     aiWorker_->cancel();
     selector_.reset();
     RefreshView();
-    if (setup_.isComputerTurn(game_)) {
-        RequestAiMove(setup_.computer->difficulty);
-    }
 }
 
-void MainFrame::RequestAiMove(Difficulty difficulty) {
-    aiWorker_->request(aiGeneration_, game_.turnState(), settingsFor(difficulty),
-                       game_.earlierPositions());
+void MainFrame::RequestAiMoveIfDue() {
+    if (setup_.isComputerTurn(game_)) {
+        aiWorker_->request(aiGeneration_, game_.turnState(),
+                           settingsFor(setup_.computer->difficulty), game_.earlierPositions());
+    }
 }
 
 void MainFrame::OnAiResult(wxThreadEvent& event) {
     const auto reply = event.GetPayload<AiReply>();
-    // Ending a slide can run code that changes the game, so do it before checking the token.
-    boardPanel_->FinishSlide();
     // A cancelled search reports nothing, but one that finished just before the cancel can
     // still arrive; the generation check catches it.
-    if (reply.token != aiGeneration_ || !reply.result.bestMove.has_value()) {
+    if (reply.token != aiGeneration_) {
         return;
     }
 
-    const auto& move = *reply.result.bestMove;
+    // A search is only started for an ongoing game with the computer to move, so a missing or
+    // illegal move is a bug. The board stays locked while it is the computer's turn, but
+    // Undo, Restart and New Game still work, so say what happened instead of hanging silently.
     const Board before = game_.board();
-    if (!game_.playMove(move)) {
+    if (!reply.result.bestMove.has_value() || !game_.playMove(*reply.result.bestMove)) {
+        wxFAIL_MSG("The computer did not produce a legal turn");
+        wxLogError("The computer could not choose a move. Undo, Restart, or start a New Game.");
         return;
     }
     OnGameChanged();
 
+    const auto& move = *reply.result.bestMove;
     std::vector<Square> path{ move.from };
     path.insert(path.end(), move.landings.begin(), move.landings.end());
     boardPanel_->StartSlide(before, path, [this] { OnMoveShown(); });
@@ -234,7 +241,11 @@ void MainFrame::OnAiResult(wxThreadEvent& event) {
 void MainFrame::OnMoveShown() {
     if (game_.status() != GameStatus::Ongoing) {
         ShowGameOver();
+        return;
     }
+    // The computer answers once the move it replies to is on the board, so its own slide
+    // never cuts the human's short.
+    RequestAiMoveIfDue();
 }
 
 void MainFrame::ShowGameOver() {

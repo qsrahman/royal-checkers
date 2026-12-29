@@ -31,7 +31,11 @@ public:
     // the slide ends, including when it is cut short by FinishSlide().
     void StartSlide(const Board& start, const std::vector<Square>& path,
                     std::function<void()> onDone);
+    // Ends a slide at once and runs its `onDone`.
     void FinishSlide();
+    // Ends a slide at once without running its `onDone`, for a caller that is about to change
+    // the game so that whatever `onDone` would do no longer applies.
+    void CancelSlide();
     bool IsSliding() const noexcept { return slide_.has_value(); }
 
 private:
@@ -48,6 +52,8 @@ private:
     void OnMotion(wxMouseEvent& event);
     void OnLeaveWindow(wxMouseEvent& event);
     void OnTimer(wxTimerEvent& event);
+    // Stops the slide and hands back its completion callback (empty if none is running).
+    std::function<void()> EndSlide();
     void UpdateCursor(const wxPoint& position);
 
     Board board_;

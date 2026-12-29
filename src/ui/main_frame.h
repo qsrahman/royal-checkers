@@ -32,13 +32,14 @@ private:
     bool ConfirmAbandon();
     void BeginGame(const GameSetup& setup);
     // Every change to the game (move played, undo, redo, new game) goes through here so
-    // that nothing stale, such as a partial selection, survives it.
+    // that nothing stale, such as a partial selection or a search for an old position,
+    // survives it. It does not start a search: the caller does, once it is time.
     void OnGameChanged();
-    // Runs once a played move has finished sliding into place.
+    // Runs once a played move has finished sliding into place, or was cut short.
     void OnMoveShown();
-    // Starts a background search for the side to move. Its result is applied only if the game
-    // has not changed since (see aiGeneration_).
-    void RequestAiMove(Difficulty difficulty);
+    // Starts a background search if it is the computer's turn. Its result is applied only if
+    // the game has not changed since (see aiGeneration_).
+    void RequestAiMoveIfDue();
     // Runs on the UI thread with the worker's result.
     void OnAiResult(wxThreadEvent& event);
     void ShowGameOver();

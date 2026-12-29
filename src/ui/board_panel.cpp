@@ -283,18 +283,26 @@ void BoardPanel::StartSlide(const Board& start, const std::vector<Square>& path,
     Refresh();
 }
 
-void BoardPanel::FinishSlide() {
+std::function<void()> BoardPanel::EndSlide() {
     if (!slide_.has_value()) {
-        return;
+        return {};
     }
     slideTimer_.Stop();
     std::function<void()> onDone = std::move(slide_->onDone);
     slide_.reset();
     Refresh();
     UpdateCursor(ScreenToClient(wxGetMousePosition()));
-    if (onDone) {
+    return onDone;
+}
+
+void BoardPanel::FinishSlide() {
+    if (const std::function<void()> onDone = EndSlide()) {
         onDone();
     }
+}
+
+void BoardPanel::CancelSlide() {
+    EndSlide();
 }
 
 void BoardPanel::OnTimer(wxTimerEvent&) {
