@@ -76,9 +76,9 @@ std::vector<Jump> singleJumps(const Board& board, Square from, Side side, PieceT
 
 // Explores jumps by making each one on `board` and undoing it afterwards, so the board is
 // unchanged when the call returns.
-void collectCaptureSequences(Board& board, Side side, Square origin, Square current,
-                             PieceType type, std::vector<Square>& landings,
-                             std::vector<Piece>& captured, std::vector<Move>& out) {
+void collectCaptureSequences(Board& board, Side side, Square origin, Square current, PieceType type,
+                             std::vector<Square>& landings, std::vector<Piece>& captured,
+                             std::vector<Move>& out) {
     const std::vector<Jump> jumps = singleJumps(board, current, side, type);
     if (jumps.empty()) {
         if (!landings.empty()) {
@@ -161,8 +161,7 @@ std::vector<Move> generateCaptureSequences(const Board& board, Side side, Square
     Board scratch = board;
     std::vector<Square> landings;
     std::vector<Piece> captured;
-    collectCaptureSequences(scratch, side, from, from, piece->type, landings, captured,
-                            sequences);
+    collectCaptureSequences(scratch, side, from, from, piece->type, landings, captured, sequences);
     return sequences;
 }
 

@@ -24,8 +24,7 @@ TurnState applyTurn(const TurnState& state, const Move& move) {
     next.board = applyMove(state.board, move);
     next.sideToMove = otherSide(state.sideToMove);
     // Draw rules only apply between complete turns, never mid-capture sequence.
-    next.noProgressPlies =
-        (move.isCapture() || move.promoted) ? 0 : state.noProgressPlies + 1;
+    next.noProgressPlies = (move.isCapture() || move.promoted) ? 0 : state.noProgressPlies + 1;
     return next;
 }
 
@@ -149,7 +148,8 @@ Game::Snapshot Game::makeSnapshot(TurnState state) const {
         // Counts the new state itself plus earlier occurrences in the applied history.
         int occurrences = 1;
         for (const Snapshot& earlier : states_) {
-            if (earlier.state.sideToMove == state.sideToMove && earlier.state.board == state.board) {
+            if (earlier.state.sideToMove == state.sideToMove &&
+                earlier.state.board == state.board) {
                 ++occurrences;
             }
         }
