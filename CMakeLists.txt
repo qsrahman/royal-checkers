@@ -110,13 +110,11 @@ add_executable(royal_checkers
     MACOSX_BUNDLE
     src/main.cpp
     src/ui/board_panel.cpp
+    src/ui/dialogs.cpp
     src/ui/main_frame.cpp
-    src/ui/new_game_dialog.cpp
-    src/ui/settings_dialog.cpp
     src/ui/piece_art.cpp
     src/ui/sidebar_panel.cpp
     src/ui/sound_player.mm
-    src/ui/statistics_dialog.cpp
     ${ROYAL_CHECKERS_SOUNDS}
     ${ROYAL_CHECKERS_ICON}
 )

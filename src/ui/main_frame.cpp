@@ -1,10 +1,8 @@
 #include "ui/main_frame.h"
 
 #include "storage/file_io.h"
+#include "ui/dialogs.h"
 #include "ui/game_text.h"
-#include "ui/new_game_dialog.h"
-#include "ui/settings_dialog.h"
-#include "ui/statistics_dialog.h"
 
 namespace checkers {
 
