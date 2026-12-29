@@ -26,6 +26,8 @@ struct AiReply {
 
 wxDEFINE_EVENT(kAiResultEvent, wxThreadEvent);
 
+constexpr int kStatusMessageMs = 5000;
+
 // A file that failed validation at startup is moved aside, not overwritten by the next write,
 // and the user is told. `what` is "settings" or "statistics"; `consequence` says what happens next.
 void ReportDamagedFile(wxWindow* parent, const std::filesystem::path& path, const wxString& what,
@@ -44,15 +46,37 @@ void ReportDamagedFile(wxWindow* parent, const std::filesystem::path& path, cons
 MainFrame::MainFrame()
     : wxFrame(nullptr, wxID_ANY, "Royal Checkers", wxDefaultPosition, wxSize(1040, 660)),
       boardPanel_(new BoardPanel(this)),
-      sidebar_(new SidebarPanel(this)) {
+      sidebar_(new SidebarPanel(this)),
+      statusTimer_(this) {
     SetMinSize(wxSize(700, 480));
 
-    auto* layout = new wxBoxSizer(wxHORIZONTAL);
-    layout->Add(boardPanel_, wxSizerFlags(1).Expand());
-    layout->Add(sidebar_, wxSizerFlags().Expand());
+    auto* content = new wxBoxSizer(wxHORIZONTAL);
+    content->Add(boardPanel_, wxSizerFlags(1).Expand());
+    content->Add(sidebar_, wxSizerFlags().Expand());
+
+    // wxStatusBar draws small, dim text on the window color and its colors cannot be changed, so
+    // the strip is a panel: a hairline on top, then the message centered in the normal text color.
+    statusStrip_ = new wxPanel(this);
+    statusLine_ = new wxPanel(statusStrip_, wxID_ANY, wxDefaultPosition, wxSize(-1, 1));
+    statusLabel_ = new wxStaticText(statusStrip_, wxID_ANY, "");
+    statusLabel_->SetMinSize(wxSize(-1, statusLabel_->GetCharHeight()));
+    auto* strip = new wxBoxSizer(wxVERTICAL);
+    strip->Add(statusLine_, wxSizerFlags().Expand());
+    strip->Add(statusLabel_, wxSizerFlags().CentreHorizontal().Border(wxTOP | wxBOTTOM, 6));
+    statusStrip_->SetSizer(strip);
+    ApplyStatusColours();
+    Bind(wxEVT_SYS_COLOUR_CHANGED, [this](wxSysColourChangedEvent& event) {
+        ApplyStatusColours();
+        event.Skip();
+    });
+
+    auto* layout = new wxBoxSizer(wxVERTICAL);
+    layout->Add(content, wxSizerFlags(1).Expand());
+    layout->Add(statusStrip_, wxSizerFlags().Expand());
     SetSizer(layout);
 
     BuildMenuBar();
+    Bind(wxEVT_TIMER, [this](wxTimerEvent&) { SetStatusLabel(""); }, statusTimer_.GetId());
 
     boardPanel_->SetSquareClickHandler([this](Square square) { OnSquareClicked(square); });
     boardPanel_->SetClickableQuery([this](Square square) {
@@ -267,7 +291,7 @@ void MainFrame::SaveGame() {
         wxMessageBox("The game could not be saved: " + wxString::FromUTF8(*error), "Save Game",
                      wxOK | wxICON_ERROR, this);
     } else {
-        wxMessageBox("Game saved.", "Save Game", wxOK | wxICON_INFORMATION, this);
+        ShowStatus("Game saved.");
     }
 }
 
@@ -297,6 +321,7 @@ void MainFrame::LoadGame() {
         }
     }
     RefreshView();
+    ShowStatus("Saved game loaded.");
 }
 
 void MainFrame::OnGameChanged() {
@@ -379,6 +404,26 @@ void MainFrame::ShowAbout() {
     info.SetDescription("American/English Checkers for two players or against the computer.");
     info.SetCopyright("Copyright (c) 2026 Que (qsrahman). MIT License.");
     wxAboutBox(info, this);
+}
+
+void MainFrame::ShowStatus(const wxString& text) {
+    SetStatusLabel(text);
+    statusTimer_.StartOnce(kStatusMessageMs);
+}
+
+void MainFrame::SetStatusLabel(const wxString& text) {
+    statusLabel_->SetLabel(text);
+    statusStrip_->Layout();
+}
+
+void MainFrame::ApplyStatusColours() {
+    // The sidebar's page color and card edge, so the strip reads as part of the same window.
+    const wxColour page = wxSystemSettings::GetColour(wxSYS_COLOUR_3DFACE);
+    const bool dark = wxSystemSettings::GetAppearance().IsDark();
+    statusStrip_->SetBackgroundColour(page);
+    statusLine_->SetBackgroundColour(page.ChangeLightness(dark ? 160 : 84));
+    statusLabel_->SetForegroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOWTEXT));
+    statusStrip_->Refresh();
 }
 
 void MainFrame::ShowSettings() {
