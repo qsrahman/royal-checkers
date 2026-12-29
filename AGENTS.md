@@ -2,11 +2,11 @@
 
 ## Mission
 
-Implement Royal Checkers according to `SPECS.md`, `PLAN.md`, and the recorded decisions in `DECISIONS.md`. Work incrementally, preserve the agreed scope, and favor correctness and simplicity over abstraction. Record new product or implementation decisions in `DECISIONS.md`.
+Maintain Royal Checkers according to `SPECS.md` and the recorded decisions in `DECISIONS.md`. Work incrementally, preserve the agreed scope, and favor correctness and simplicity over abstraction. Record new product or implementation decisions in `DECISIONS.md`.
 
 ## Before changing code
 
-1. Read `SPECS.md` and the relevant phase/step in `PLAN.md`.
+1. Read `SPECS.md` and the relevant entries in `DECISIONS.md`.
 2. Inspect the existing code and tests before proposing structural changes.
 3. Identify the smallest coherent implementation step.
 4. State assumptions when a requirement is genuinely underspecified. Do not silently change game rules.
@@ -110,7 +110,7 @@ Run the narrowest relevant test while iterating, then run the full test suite be
 
 ## Workflow and reporting
 
-For each implementation step:
+For each change:
 
 1. Summarize the intended change briefly.
 2. Implement only that step unless a prerequisite fix is necessary.
@@ -118,4 +118,4 @@ For each implementation step:
 4. Inspect the diff for unrelated changes and unnecessary complexity.
 5. Report files changed, tests run, results, and any remaining limitations.
 
-Do not skip ahead in `PLAN.md` without an explicit request. If the plan needs revision, explain why and update the documentation consistently.
+If a change affects rules, save compatibility, or undo semantics, update `SPECS.md` and the tests before implementing it, and keep the documentation consistent.

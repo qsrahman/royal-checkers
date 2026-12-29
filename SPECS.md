@@ -260,7 +260,6 @@ royal-checkers/
 ├── CMakeLists.txt
 ├── README.md
 ├── SPECS.md
-├── PLAN.md
 ├── AGENTS.md
 ├── src/
 │   ├── main.cpp

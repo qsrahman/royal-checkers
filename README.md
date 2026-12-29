@@ -4,7 +4,7 @@ A classic American/English Checkers desktop game for macOS, built with C++17 and
 
 ## Status
 
-Complete for the first release (all steps in [PLAN.md](PLAN.md)). Royal Checkers plays standard American/English Checkers for two people or against the computer at Easy, Medium, and Hard, with undo/redo, move history, save and load of one game, statistics, and sound settings. It builds into a self-contained `.app` and a `.dmg` (not notarized; see Packaging), and a headless test suite (`ctest`) covers the rules, AI, and persistence. The board can be played with the mouse or the keyboard (see Controls). See [PLAN.md](PLAN.md) for the plan and [DECISIONS.md](DECISIONS.md) for recorded decisions.
+Complete for the first release (version 0.9.1). Royal Checkers plays standard American/English Checkers for two people or against the computer at Easy, Medium, and Hard, with undo/redo, move history, save and load of one game, statistics, and sound settings. It builds into a self-contained `.app` and a `.dmg` (not notarized; see Packaging), and a headless test suite (`ctest`) covers the rules, AI, and persistence. The board can be played with the mouse or the keyboard (see Controls). See [DECISIONS.md](DECISIONS.md) for recorded decisions.
 
 ## Controls
 
@@ -28,7 +28,7 @@ First-release features:
 - Game statistics.
 - macOS `.app` and `.dmg` packaging.
 
-See [SPECS.md](SPECS.md) for the complete requirements, [PLAN.md](PLAN.md) for the implementation sequence, and [DECISIONS.md](DECISIONS.md) for recorded product and technical decisions.
+See [SPECS.md](SPECS.md) for the complete requirements and [DECISIONS.md](DECISIONS.md) for recorded product and technical decisions.
 
 ## Requirements
 
@@ -148,7 +148,7 @@ Keep the architecture compact. Add files only when they establish a useful respo
 
 ## Development
 
-Work through `PLAN.md` one step at a time. Read `AGENTS.md` for coding, architecture, testing, and workflow constraints. Record new product or technical choices in `DECISIONS.md`.
+Read `AGENTS.md` for coding, architecture, testing, and workflow constraints. Record new product or technical choices in `DECISIONS.md`.
 
 The game engine must remain independent of wxWidgets. All legal moves—including AI moves—must come from the same authoritative rules implementation.
 
