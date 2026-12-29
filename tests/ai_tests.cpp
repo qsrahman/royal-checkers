@@ -148,7 +148,9 @@ TEST(SearchMinimaxTest, SearchEffortGrowsWithDepthAndMatchesTheGameTree) {
     const TurnState start{ Board::startingPosition(), Side::Black, 0 };
     // Opening branching is 7 for Black, then 7 for Red; every leaf is visited without pruning.
     EXPECT_EQ(searchMinimax(start, 1).nodes, 1 + 7);
-    EXPECT_EQ(searchMinimax(start, 2).nodes, 1 + 7 + 7 * 7);
+    // Some of Red's replies leave Black a capture to make, which the search plays out instead
+    // of stopping at the horizon, so there are more positions than the plain tree has.
+    EXPECT_GT(searchMinimax(start, 2).nodes, 1 + 7 + 7 * 7);
     EXPECT_GT(searchMinimax(start, 4).nodes, searchMinimax(start, 3).nodes);
 }
 
@@ -434,6 +436,154 @@ TEST(SearchBestMoveTest, ReportsNoMoveForAFinishedGame) {
     EXPECT_FALSE(result.bestMove.has_value());
     EXPECT_EQ(result.score, kWinScore);
     EXPECT_EQ(result.nodes, 1);
+}
+
+// Two kings (Black) against one (Red), far apart. Black's king on (0,1) and Red's on (7,6)
+// each step out and back, so the start position recurs every four plies.
+Board shuffleBoard() {
+    Board board;
+    board.setPiece(at(0, 1), king(Side::Black));
+    board.setPiece(at(3, 4), king(Side::Black));
+    board.setPiece(at(7, 6), king(Side::Red));
+    return board;
+}
+
+Move step(Square from, Square to) {
+    Move move;
+    move.from = from;
+    move.landings = { to };
+    return move;
+}
+
+// Plays the first `plies` plies of the shuffle, starting with `first`'s side to move.
+Game shuffledGame(Side first, int plies) {
+    Game game(shuffleBoard(), first);
+    const Move blackOut = step(at(0, 1), at(1, 0));
+    const Move blackBack = step(at(1, 0), at(0, 1));
+    const Move redOut = step(at(7, 6), at(6, 7));
+    const Move redBack = step(at(6, 7), at(7, 6));
+    const Move blackCycle[] = { blackOut, blackBack };
+    const Move redCycle[] = { redOut, redBack };
+    int blackPlies = 0;
+    int redPlies = 0;
+    Side side = first;
+    for (int i = 0; i < plies; ++i) {
+        const Move& move =
+            side == Side::Black ? blackCycle[blackPlies++ % 2] : redCycle[redPlies++ % 2];
+        EXPECT_TRUE(game.playMove(move));
+        side = side == Side::Black ? Side::Red : Side::Black;
+    }
+    return game;
+}
+
+// Whether playing `move` would end the game as a draw.
+bool drawsTheGame(const Game& game, const Move& move) {
+    Game copy = game;
+    return copy.playMove(move) && copy.status() == GameStatus::Draw;
+}
+
+TEST(SearchRepetitionTest, TheSideAheadAvoidsAMoveThatRepeatsThePositionForTheThirdTime) {
+    // Red, Black, Red, Black return to the start (2nd occurrence); three more plies later
+    // Black's move back to (0,1) would be the 3rd.
+    const Game game = shuffledGame(Side::Red, 7);
+    ASSERT_EQ(game.sideToMove(), Side::Black);
+    const Move repeating = step(at(1, 0), at(0, 1));
+    ASSERT_TRUE(drawsTheGame(game, repeating));
+
+    for (const Evaluation evaluation : { Evaluation::Material, Evaluation::Positional }) {
+        const SearchResult result =
+            searchAlphaBeta(game.turnState(), 4, evaluation, game.earlierPositions());
+        ASSERT_TRUE(result.bestMove.has_value());
+        EXPECT_FALSE(drawsTheGame(game, *result.bestMove));
+        EXPECT_GT(result.score, 0);
+    }
+    const SearchResult played =
+        searchBestMove(game.turnState(), Difficulty::Medium, game.earlierPositions());
+    ASSERT_TRUE(played.bestMove.has_value());
+    EXPECT_FALSE(drawsTheGame(game, *played.bestMove));
+}
+
+TEST(SearchRepetitionTest, TheSideBehindTakesTheDrawByRepetition) {
+    const Game game = shuffledGame(Side::Black, 7);
+    ASSERT_EQ(game.sideToMove(), Side::Red);
+    const Move repeating = step(at(6, 7), at(7, 6));
+    ASSERT_TRUE(drawsTheGame(game, repeating));
+
+    const SearchResult result =
+        searchAlphaBeta(game.turnState(), 4, Evaluation::Material, game.earlierPositions());
+    ASSERT_TRUE(result.bestMove.has_value());
+    EXPECT_TRUE(drawsTheGame(game, *result.bestMove));
+    EXPECT_EQ(result.score, 0);  // a draw, instead of being a king down
+}
+
+TEST(SearchRepetitionTest, WithoutTheGamesHistoryTheRepeatLooksLikeAnOrdinaryMove) {
+    const Game game = shuffledGame(Side::Black, 7);
+    const SearchResult blind = searchAlphaBeta(game.turnState(), 4, Evaluation::Material);
+    EXPECT_LT(blind.score, 0);  // Red is a king down and cannot see the draw it has
+}
+
+TEST(SearchRepetitionTest, PrunedAndPlainSearchAgreeWhenRepetitionMatters) {
+    for (const Side first : { Side::Black, Side::Red }) {
+        for (const int plies : { 0, 3, 5, 7 }) {
+            const Game game = shuffledGame(first, plies);
+            for (int depth = 1; depth <= 6; ++depth) {
+                const SearchResult plain = searchMinimax(
+                    game.turnState(), depth, Evaluation::Material, game.earlierPositions());
+                const SearchResult pruned = searchAlphaBeta(
+                    game.turnState(), depth, Evaluation::Material, game.earlierPositions());
+                EXPECT_EQ(pruned.score, plain.score) << plies << " plies, depth " << depth;
+            }
+        }
+    }
+}
+
+TEST(SearchRepetitionTest, ARepetitionWithinTheSearchedLineAloneIsNotYetADraw) {
+    // Starting fresh, the start position has occurred once; going out and back twice inside the
+    // search would need depth 8 to make a third occurrence, so depth 4 sees nothing special.
+    const Game game = shuffledGame(Side::Black, 0);
+    EXPECT_GT(searchAlphaBeta(game.turnState(), 4, Evaluation::Material).score, 0);
+}
+
+TEST(SearchHorizonTest, AHangingPieceOnTheLastTurnIsNotMissed) {
+    // Black's only man must step to (4,1) or (4,3); Red has a man ready to jump either square.
+    Board board;
+    board.setPiece(at(3, 2), man(Side::Black));
+    board.setPiece(at(5, 0), man(Side::Red));
+    board.setPiece(at(5, 4), man(Side::Red));
+    const TurnState state{ board, Side::Black, 0 };
+
+    // At depth 1 the search ends with Red to move and a capture pending. Stopping there would
+    // score both moves as a man down; playing the capture out shows the game is lost.
+    EXPECT_EQ(searchAlphaBeta(state, 1).score, -(kWinScore - 2));
+    EXPECT_EQ(searchMinimax(state, 1).score, -(kWinScore - 2));
+}
+
+TEST(SearchHorizonTest, TheSafeMoveIsChosenOverTheHangingOne) {
+    Board board;
+    board.setPiece(at(3, 2), man(Side::Black));
+    board.setPiece(at(5, 4), man(Side::Red));
+    const TurnState state{ board, Side::Black, 0 };
+
+    for (const int depth : { 1, 2, 3 }) {
+        const SearchResult result = searchAlphaBeta(state, depth);
+        ASSERT_TRUE(result.bestMove.has_value());
+        EXPECT_EQ(result.bestMove->landings.front(), at(4, 1)) << "depth " << depth;
+        EXPECT_EQ(result.score, 0);
+    }
+}
+
+TEST(SearchHorizonTest, CaptureExtensionIsBoundedAndCountedInTheNodes) {
+    // A forced exchange chain: every Red reply to a Black move is a capture.
+    Board board;
+    board.setPiece(at(3, 2), man(Side::Black));
+    board.setPiece(at(5, 4), man(Side::Red));
+    board.setPiece(at(7, 6), man(Side::Red));
+    board.setPiece(at(0, 1), man(Side::Black));
+    const TurnState state{ board, Side::Black, 0 };
+
+    const SearchResult shallow = searchAlphaBeta(state, 1);
+    EXPECT_GE(shallow.nodes, 3);
+    EXPECT_LT(shallow.nodes, 100);
 }
 
 }  // namespace

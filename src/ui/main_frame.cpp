@@ -205,7 +205,8 @@ void MainFrame::OnGameChanged() {
 }
 
 void MainFrame::RequestAiMove(Difficulty difficulty) {
-    aiWorker_->request(aiGeneration_, game_.turnState(), settingsFor(difficulty));
+    aiWorker_->request(aiGeneration_, game_.turnState(), settingsFor(difficulty),
+                       game_.earlierPositions());
 }
 
 void MainFrame::OnAiResult(wxThreadEvent& event) {

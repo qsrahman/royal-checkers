@@ -64,6 +64,12 @@ public:
     // Position plus no-progress counter, for search. Repetition history is not included.
     const TurnState& turnState() const noexcept;
 
+    // The positions before the current one that could still recur, oldest first: those since
+    // the last capture or promotion (a capture changes the piece count and a promotion a
+    // piece, so nothing before one can repeat). Together with turnState() it is what a
+    // search needs to recognize a third occurrence. Excludes the redo branch.
+    std::vector<PositionKey> earlierPositions() const;
+
     // Wins take precedence over draws. A draw is declared after threefold repetition
     // or 80 consecutive player moves without a capture or promotion.
     GameStatus status() const noexcept;

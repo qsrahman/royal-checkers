@@ -32,10 +32,10 @@ public:
     AiWorker(const AiWorker&) = delete;
     AiWorker& operator=(const AiWorker&) = delete;
 
-    // Searches a copy of `snapshot`. Replaces any earlier request, running or waiting; the
-    // replaced search is cancelled and reports nothing.
-    void request(std::uint64_t token, const TurnState& snapshot,
-                 const DifficultySettings& settings);
+    // Searches a copy of `snapshot`; `earlier` are the game's positions before it. Replaces any
+    // earlier request, running or waiting; the replaced search is cancelled and reports nothing.
+    void request(std::uint64_t token, const TurnState& snapshot, const DifficultySettings& settings,
+                 EarlierPositions earlier = {});
 
     // Cancels the running or waiting search, which then reports nothing.
     void cancel();
@@ -45,6 +45,7 @@ private:
         std::uint64_t token;
         TurnState snapshot;
         DifficultySettings settings;
+        EarlierPositions earlier;
     };
 
     void run();

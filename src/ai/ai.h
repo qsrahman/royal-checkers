@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <optional>
+#include <vector>
 
 #include "game/board.h"
 #include "game/game.h"
@@ -40,20 +41,33 @@ struct SearchResult {
     bool cancelled = false;
 };
 
+// Positions the game has already been through (see Game::earlierPositions), oldest first and
+// excluding the root. The searches use them to score a move that would repeat a position for
+// the third time as a draw, exactly as the game itself would. Without them, only repetitions
+// within the search itself are seen.
+using EarlierPositions = std::vector<PositionKey>;
+
 // Both searches work on copies of `root`, so no live game is touched, and look `depth` turns
 // ahead over complete legal turns. Terminal positions score as wins, losses, or draws and
 // everything else is scored by `evaluation` at the horizon. Requires depth >= 1.
 //
+// A position where the side to move must capture is not scored at the horizon: the search
+// goes on, up to a few turns more, until the captures are played out. Otherwise a piece left
+// hanging on the last turn would look safe. Draws by threefold repetition are found
+// along the searched line, together with `earlier`.
+//
 // Plain minimax (written as negamax) visits every position. It is the reference the pruned
 // search is checked against. Ties keep the first move generated.
 SearchResult searchMinimax(const TurnState& root, int depth,
-                           Evaluation evaluation = Evaluation::Material);
+                           Evaluation evaluation = Evaluation::Material,
+                           const EarlierPositions& earlier = {});
 
 // Alpha-beta pruning with move ordering (captures and crowning first). It returns the same
 // score as searchMinimax; among equally scored moves it keeps the first in its own order, so
 // the best move can differ from minimax's but is never worse.
 SearchResult searchAlphaBeta(const TurnState& root, int depth,
-                             Evaluation evaluation = Evaluation::Material);
+                             Evaluation evaluation = Evaluation::Material,
+                             const EarlierPositions& earlier = {});
 
 enum class Difficulty { Easy, Medium, Hard };
 
@@ -77,9 +91,11 @@ DifficultySettings settingsFor(Difficulty difficulty);
 // `cancel`, if given, may be set from another thread; the search then stops within a few
 // positions and returns no move with `cancelled` set. It is only read, never reset.
 SearchResult searchBestMove(const TurnState& root, const DifficultySettings& settings,
-                            const std::atomic<bool>* cancel = nullptr);
-inline SearchResult searchBestMove(const TurnState& root, Difficulty difficulty) {
-    return searchBestMove(root, settingsFor(difficulty));
+                            const std::atomic<bool>* cancel = nullptr,
+                            const EarlierPositions& earlier = {});
+inline SearchResult searchBestMove(const TurnState& root, Difficulty difficulty,
+                                   const EarlierPositions& earlier = {}) {
+    return searchBestMove(root, settingsFor(difficulty), nullptr, earlier);
 }
 
 }  // namespace checkers

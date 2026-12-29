@@ -381,6 +381,60 @@ TEST(PositionKeyTest, IncludesBoardAndSideToMove) {
     EXPECT_NE(blackToMove, (PositionKey{ other, Side::Black }));
 }
 
+TEST(GameTest, EarlierPositionsAreThoseSinceTheLastCaptureOrPromotion) {
+    Board board;
+    board.setPiece({ 0, 1 }, king(Side::Black));
+    board.setPiece({ 7, 6 }, king(Side::Red));
+    Game game(board, Side::Black);
+    EXPECT_TRUE(game.earlierPositions().empty());
+
+    ASSERT_TRUE(game.playMove(makeMove({ at(0, 1), at(1, 0) })));
+    ASSERT_TRUE(game.playMove(makeMove({ at(7, 6), at(6, 7) })));
+    ASSERT_TRUE(game.playMove(makeMove({ at(1, 0), at(0, 1) })));
+
+    // The start, and the positions after one and two plies, oldest first; not the current one.
+    const std::vector<PositionKey> earlier = game.earlierPositions();
+    ASSERT_EQ(earlier.size(), 3u);
+    EXPECT_EQ(earlier[0].board, board);
+    EXPECT_EQ(earlier[0].sideToMove, Side::Black);
+    EXPECT_EQ(earlier[1].sideToMove, Side::Red);
+    EXPECT_EQ(earlier[2].sideToMove, Side::Black);
+    EXPECT_EQ(game.sideToMove(), Side::Red);
+
+    // Undo and redo move the window with the current position.
+    ASSERT_TRUE(game.undo());
+    EXPECT_EQ(game.earlierPositions().size(), 2u);
+    ASSERT_TRUE(game.redo());
+    EXPECT_EQ(game.earlierPositions().size(), 3u);
+}
+
+TEST(GameTest, EarlierPositionsStartOverAfterACapture) {
+    Board board;
+    board.setPiece({ 0, 5 }, king(Side::Black));
+    board.setPiece({ 2, 1 }, man(Side::Black));
+    board.setPiece({ 4, 3 }, man(Side::Red));
+    board.setPiece({ 7, 6 }, king(Side::Red));
+    Game game(board, Side::Black);
+
+    ASSERT_TRUE(game.playMove(makeMove({ at(0, 5), at(1, 4) })));
+    ASSERT_TRUE(game.playMove(makeMove({ at(7, 6), at(6, 7) })));
+    ASSERT_TRUE(game.playMove(makeMove({ at(2, 1), at(3, 2) })));
+    EXPECT_EQ(game.earlierPositions().size(), 3u);
+
+    // Red must capture the man that just stepped forward.
+    ASSERT_TRUE(game.playMove(makeMove({ at(4, 3), at(2, 1) }, { man(Side::Black) })));
+    EXPECT_TRUE(game.earlierPositions().empty());
+}
+
+TEST(GameTest, EarlierPositionsNeverExceedTheRecordedHistory) {
+    Board board;
+    board.setPiece({ 0, 1 }, king(Side::Black));
+    board.setPiece({ 7, 6 }, king(Side::Red));
+    // A seeded counter says 10 plies passed without progress, but none are recorded.
+    const Game game(board, Side::Black, 10);
+    EXPECT_TRUE(game.earlierPositions().empty());
+}
+
 TEST(GameTest, ThreefoldRepetitionDrawsAndIsTerminal) {
     Board board;
     board.setPiece({ 0, 1 }, king(Side::Black));

@@ -73,6 +73,17 @@ const TurnState& Game::turnState() const noexcept {
     return currentState().state;
 }
 
+std::vector<PositionKey> Game::earlierPositions() const {
+    const std::size_t count =
+        std::min(currentIndex_, static_cast<std::size_t>(currentState().state.noProgressPlies));
+    std::vector<PositionKey> positions;
+    positions.reserve(count);
+    for (std::size_t i = currentIndex_ - count; i < currentIndex_; ++i) {
+        positions.push_back({ states_[i].state.board, states_[i].state.sideToMove });
+    }
+    return positions;
+}
+
 GameStatus Game::status() const noexcept {
     return currentState().status;
 }

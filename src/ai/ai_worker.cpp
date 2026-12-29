@@ -19,10 +19,10 @@ AiWorker::~AiWorker() {
 }
 
 void AiWorker::request(std::uint64_t token, const TurnState& snapshot,
-                       const DifficultySettings& settings) {
+                       const DifficultySettings& settings, EarlierPositions earlier) {
     {
         const std::lock_guard<std::mutex> lock(mutex_);
-        pending_ = Request{ token, snapshot, settings };
+        pending_ = Request{ token, snapshot, settings, std::move(earlier) };
         // Stops whatever is running. The worker clears the flag when it takes this request.
         cancel_.store(true);
     }
@@ -51,7 +51,8 @@ void AiWorker::run() {
             cancel_.store(false);
         }
 
-        SearchResult result = searchBestMove(request.snapshot, request.settings, &cancel_);
+        SearchResult result =
+            searchBestMove(request.snapshot, request.settings, &cancel_, request.earlier);
         if (!result.cancelled) {
             onResult_(request.token, std::move(result));
         }
