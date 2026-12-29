@@ -1,0 +1,191 @@
+#include "ui/board_panel.h"
+
+#include <wx/dcclient.h>
+#include <wx/graphics.h>
+
+#include <memory>
+
+#include "ui/board_layout.h"
+
+namespace checkers {
+
+namespace {
+
+// Palette from the "Classic Maple & Walnut" direction recorded in DECISIONS.md.
+const wxColour kWindowBackground(0xE9, 0xE0, 0xD0);
+const wxColour kFrameLight(0x4A, 0x2A, 0x18);
+const wxColour kFrameDark(0x2F, 0x1A, 0x0E);
+const wxColour kFrameEdge(0x8A, 0x5A, 0x35);
+const wxColour kInlayLight(0xF0, 0xD7, 0x9C);
+const wxColour kInlayDark(0xD6, 0xB4, 0x6C);
+const wxColour kMapleLight(0xE8, 0xC9, 0x8F);
+const wxColour kMapleDark(0xD9, 0xB5, 0x74);
+const wxColour kWalnutLight(0x6D, 0x3F, 0x24);
+const wxColour kWalnutDark(0x57, 0x30, 0x1B);
+const wxColour kRedLight(0xB8, 0x34, 0x2B);
+const wxColour kRedDark(0x74, 0x19, 0x14);
+const wxColour kBlackLight(0x2A, 0x21, 0x1D);
+const wxColour kBlackDark(0x10, 0x0D, 0x0B);
+const wxColour kCrownGold(0xF0, 0xD7, 0x9C);
+const wxColour kCrownEdge(0xB0, 0x86, 0x32);
+
+constexpr double kPieceRadius = 25.0;
+
+wxGraphicsPen strokePen(wxGraphicsContext& gc, const wxColour& colour, double width) {
+    return gc.CreatePen(wxGraphicsPenInfo(colour).Width(width));
+}
+
+void drawFrame(wxGraphicsContext& gc) {
+    constexpr double frameSide = BoardLayout::kViewSize - 2 * BoardLayout::kFrameInset;
+
+    // Soft drop shadow under the frame.
+    for (int i = 0; i < 6; ++i) {
+        gc.SetBrush(wxBrush(wxColour(0, 0, 0, 10)));
+        gc.SetPen(wxNullPen);
+        gc.DrawRoundedRectangle(BoardLayout::kFrameInset - i, BoardLayout::kFrameInset + 4 - i,
+                                frameSide + 2 * i, frameSide + 2 * i, 14 + i);
+    }
+
+    gc.SetBrush(gc.CreateLinearGradientBrush(BoardLayout::kFrameInset, BoardLayout::kFrameInset,
+                                             BoardLayout::kViewSize, BoardLayout::kViewSize,
+                                             kFrameLight, kFrameDark));
+    gc.SetPen(strokePen(gc, kFrameEdge, 1.5));
+    gc.DrawRoundedRectangle(BoardLayout::kFrameInset, BoardLayout::kFrameInset, frameSide,
+                            frameSide, 14);
+
+    gc.SetBrush(*wxTRANSPARENT_BRUSH);
+    gc.SetPen(strokePen(gc, kInlayDark, 2.0));
+    gc.DrawRoundedRectangle(15, 15, 530, 530, 10);
+    gc.SetPen(strokePen(gc, kInlayLight, 0.8));
+    gc.DrawRoundedRectangle(19.5, 19.5, 521, 521, 6);
+}
+
+void drawSquares(wxGraphicsContext& gc, const BoardLayout& layout) {
+    constexpr double size = BoardLayout::kSquareSize;
+    for (int row = 0; row < kBoardSize; ++row) {
+        for (int col = 0; col < kBoardSize; ++col) {
+            const Square square{ row, col };
+            double x = 0.0;
+            double y = 0.0;
+            layout.squareOrigin(square, x, y);
+
+            const bool playable = isPlayableSquare(square);
+            gc.SetBrush(gc.CreateLinearGradientBrush(x, y, x + size, y + size,
+                                                     playable ? kWalnutLight : kMapleLight,
+                                                     playable ? kWalnutDark : kMapleDark));
+            gc.SetPen(wxNullPen);
+            gc.DrawRectangle(x, y, size, size);
+
+            gc.SetBrush(*wxTRANSPARENT_BRUSH);
+            gc.SetPen(strokePen(gc, wxColour(0, 0, 0, 30), 0.8));
+            gc.DrawRectangle(x, y, size, size);
+        }
+    }
+}
+
+void drawCrown(wxGraphicsContext& gc, double cx, double cy) {
+    wxGraphicsPath crown = gc.CreatePath();
+    crown.MoveToPoint(cx - 13, cy + 8);
+    crown.AddLineToPoint(cx - 15, cy - 8);
+    crown.AddLineToPoint(cx - 7, cy - 1);
+    crown.AddLineToPoint(cx, cy - 11);
+    crown.AddLineToPoint(cx + 7, cy - 1);
+    crown.AddLineToPoint(cx + 15, cy - 8);
+    crown.AddLineToPoint(cx + 13, cy + 8);
+    crown.CloseSubpath();
+
+    gc.SetBrush(wxBrush(kCrownGold));
+    gc.SetPen(strokePen(gc, kCrownEdge, 1.2));
+    gc.DrawPath(crown);
+}
+
+void drawPiece(wxGraphicsContext& gc, double cx, double cy, const Piece& piece) {
+    const bool red = piece.side == Side::Red;
+    const wxColour& light = red ? kRedLight : kBlackLight;
+    const wxColour& dark = red ? kRedDark : kBlackDark;
+
+    gc.SetBrush(wxBrush(wxColour(0, 0, 0, 70)));
+    gc.SetPen(wxNullPen);
+    gc.DrawEllipse(cx - kPieceRadius + 1, cy - kPieceRadius + 4, 2 * kPieceRadius,
+                   2 * kPieceRadius);
+
+    gc.SetBrush(
+        gc.CreateRadialGradientBrush(cx - 8, cy - 10, cx, cy, kPieceRadius * 1.5, light, dark));
+    gc.SetPen(strokePen(gc, dark, 1.5));
+    gc.DrawEllipse(cx - kPieceRadius, cy - kPieceRadius, 2 * kPieceRadius, 2 * kPieceRadius);
+
+    // Concentric rings give men a turned-wood look and distinguish pieces beyond color.
+    gc.SetBrush(*wxTRANSPARENT_BRUSH);
+    gc.SetPen(strokePen(gc, wxColour(255, 255, 255, 45), 1.2));
+    gc.DrawEllipse(cx - 18, cy - 18, 36, 36);
+    gc.SetPen(strokePen(gc, wxColour(0, 0, 0, 60), 1.2));
+    gc.DrawEllipse(cx - 12, cy - 12, 24, 24);
+
+    if (piece.type == PieceType::King) {
+        drawCrown(gc, cx, cy);
+    }
+}
+
+void drawPieces(wxGraphicsContext& gc, const BoardLayout& layout, const Board& board) {
+    for (int row = 0; row < kBoardSize; ++row) {
+        for (int col = 0; col < kBoardSize; ++col) {
+            const Square square{ row, col };
+            const auto piece = board.pieceAt(square);
+            if (!piece.has_value()) {
+                continue;
+            }
+            double x = 0.0;
+            double y = 0.0;
+            layout.squareOrigin(square, x, y);
+            drawPiece(gc, x + BoardLayout::kSquareSize / 2, y + BoardLayout::kSquareSize / 2,
+                      *piece);
+        }
+    }
+}
+
+}  // namespace
+
+BoardPanel::BoardPanel(wxWindow* parent) : wxPanel(parent, wxID_ANY) {
+    SetBackgroundStyle(wxBG_STYLE_PAINT);
+    SetMinSize(wxSize(320, 320));
+    Bind(wxEVT_PAINT, &BoardPanel::OnPaint, this);
+    Bind(wxEVT_SIZE, &BoardPanel::OnSize, this);
+}
+
+void BoardPanel::SetBoard(const Board& board) {
+    board_ = board;
+    Refresh();
+}
+
+void BoardPanel::SetFlipped(bool flipped) {
+    flipped_ = flipped;
+    Refresh();
+}
+
+void BoardPanel::OnPaint(wxPaintEvent&) {
+    wxPaintDC dc(this);
+    const std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
+    if (!gc) {
+        return;
+    }
+
+    const wxSize size = GetClientSize();
+    gc->SetBrush(wxBrush(kWindowBackground));
+    gc->SetPen(wxNullPen);
+    gc->DrawRectangle(0, 0, size.GetWidth(), size.GetHeight());
+
+    const BoardLayout layout(size.GetWidth(), size.GetHeight(), flipped_);
+    gc->Translate(layout.originX(), layout.originY());
+    gc->Scale(layout.scale(), layout.scale());
+
+    drawFrame(*gc);
+    drawSquares(*gc, layout);
+    drawPieces(*gc, layout, board_);
+}
+
+void BoardPanel::OnSize(wxSizeEvent& event) {
+    Refresh();
+    event.Skip();
+}
+
+}  // namespace checkers

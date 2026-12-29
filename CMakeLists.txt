@@ -40,9 +40,11 @@ target_compile_options(royal_checkers_game PRIVATE ${ROYAL_CHECKERS_WARNING_OPTI
 add_executable(royal_checkers
     MACOSX_BUNDLE
     src/main.cpp
+    src/ui/board_panel.cpp
+    src/ui/main_frame.cpp
 )
 
-target_link_libraries(royal_checkers PRIVATE ${wxWidgets_LIBRARIES})
+target_link_libraries(royal_checkers PRIVATE royal_checkers_game ${wxWidgets_LIBRARIES})
 
 target_include_directories(royal_checkers PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src

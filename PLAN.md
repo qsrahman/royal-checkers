@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1–2.7 complete. Next: Step 3.1 (main window and board rendering).
+**Status:** Steps 1.1–3.1 complete (3.1 resize behavior verified by unit tests; window resizing not exercised manually). Next: Step 3.2 (selection and legal-move feedback).
 
 ## Phase 1 — Project foundation
 
@@ -84,7 +84,7 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 ## Phase 3 — Basic graphical game
 
-### Step 3.1: Main window and board rendering
+### Step 3.1: Main window and board rendering (complete)
 - Create the main frame and board panel.
 - Draw an 8×8 board with only 32 playable dark squares.
 - Draw men and kings in the classic visual style.
