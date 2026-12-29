@@ -1,6 +1,7 @@
 #include "ui/main_frame.h"
 
 #include "ui/game_text.h"
+#include "ui/new_game_dialog.h"
 
 namespace checkers {
 
@@ -15,6 +16,18 @@ struct AiReply {
 };
 
 wxDEFINE_EVENT(kAiResultEvent, wxThreadEvent);
+
+const char* difficultyName(Difficulty difficulty) {
+    switch (difficulty) {
+        case Difficulty::Easy:
+            return "Easy";
+        case Difficulty::Medium:
+            return "Medium";
+        case Difficulty::Hard:
+            return "Hard";
+    }
+    return "";
+}
 
 }  // namespace
 
@@ -32,12 +45,13 @@ MainFrame::MainFrame()
     BuildMenuBar();
 
     boardPanel_->SetSquareClickHandler([this](Square square) { OnSquareClicked(square); });
-    boardPanel_->SetClickableQuery(
-        [this](Square square) { return selector_.isActionable(game_, square); });
+    boardPanel_->SetClickableQuery([this](Square square) {
+        return !setup_.isComputerTurn(game_) && selector_.isActionable(game_, square);
+    });
     sidebar_->SetUndoHandler([this] { OnUndo(); });
     sidebar_->SetRedoHandler([this] { OnRedo(); });
     sidebar_->SetNewGameHandler([this] { StartNewGame(); });
-    sidebar_->SetRestartHandler([this] { StartNewGame(); });
+    sidebar_->SetRestartHandler([this] { RestartGame(); });
     sidebar_->SetNamesChangedHandler([this] { RefreshView(); });
 
     // The callback runs on the worker thread, where only queueing an event is safe.
@@ -48,7 +62,10 @@ MainFrame::MainFrame()
     });
     Bind(kAiResultEvent, &MainFrame::OnAiResult, this);
 
-    RefreshView();
+    // The first game: the human plays Black against a Medium computer.
+    GameSetup first;
+    first.computer = ComputerOpponent{ Side::Red, Difficulty::Medium };
+    BeginGame(first);
     Centre();
 }
 
@@ -75,7 +92,7 @@ void MainFrame::BuildMenuBar() {
     SetMenuBar(bar);
 
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { StartNewGame(); }, wxID_NEW);
-    Bind(wxEVT_MENU, [this](wxCommandEvent&) { StartNewGame(); }, kRestartId);
+    Bind(wxEVT_MENU, [this](wxCommandEvent&) { RestartGame(); }, kRestartId);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { OnUndo(); }, wxID_UNDO);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { OnRedo(); }, wxID_REDO);
     Bind(wxEVT_MENU, [this](wxCommandEvent&) { Close(); }, wxID_EXIT);
@@ -88,7 +105,7 @@ void MainFrame::BuildMenuBar() {
 }
 
 bool MainFrame::CanUndo() const {
-    return game_.canUndo() || selector_.isMidJump();
+    return canUndoTurns(game_, setup_) || selector_.isMidJump();
 }
 
 bool MainFrame::CanRedo() const {
@@ -97,6 +114,9 @@ bool MainFrame::CanRedo() const {
 
 void MainFrame::OnSquareClicked(Square square) {
     boardPanel_->FinishSlide();
+    if (setup_.isComputerTurn(game_)) {
+        return;
+    }
 
     // Captured before the click: the board as shown and where the piece being moved stands,
     // so the final hop of a turn can be slid into place.
@@ -122,27 +142,54 @@ void MainFrame::OnUndo() {
     if (selector_.isMidJump()) {
         selector_.reset();
         RefreshView();
-    } else if (game_.undo()) {
+    } else if (undoTurns(game_, setup_)) {
         OnGameChanged();
     }
 }
 
 void MainFrame::OnRedo() {
     boardPanel_->FinishSlide();
-    if (game_.redo()) {
+    if (redoTurns(game_, setup_)) {
         OnGameChanged();
     }
 }
 
-void MainFrame::StartNewGame() {
+bool MainFrame::ConfirmAbandon() {
     boardPanel_->FinishSlide();
     const bool inProgress =
         game_.status() == GameStatus::Ongoing && (game_.canUndo() || game_.canRedo());
-    if (inProgress && wxMessageBox("Abandon the game in progress?", "Royal Checkers",
-                                   wxYES_NO | wxICON_QUESTION, this) != wxYES) {
+    return !inProgress || wxMessageBox("Abandon the game in progress?", "Royal Checkers",
+                                       wxYES_NO | wxICON_QUESTION, this) == wxYES;
+}
+
+void MainFrame::StartNewGame() {
+    if (!ConfirmAbandon()) {
         return;
     }
+    NewGameDialog dialog(this, setup_);
+    if (dialog.ShowModal() == wxID_OK) {
+        BeginGame(dialog.setup());
+    }
+}
+
+void MainFrame::RestartGame() {
+    if (ConfirmAbandon()) {
+        BeginGame(setup_);
+    }
+}
+
+void MainFrame::BeginGame(const GameSetup& setup) {
+    setup_ = setup;
     game_ = Game();
+    if (setup_.computer) {
+        sidebar_->SetComputerPlayer(
+            setup_.computer->side,
+            wxString::Format("Computer (%s)", difficultyName(setup_.computer->difficulty)));
+    } else {
+        sidebar_->SetComputerPlayer(std::nullopt, "");
+    }
+    // The human sits at the bottom: Black's side is at the top unless Black is the human.
+    boardPanel_->SetFlipped(setup_.computer && setup_.computer->side == Side::Red);
     OnGameChanged();
 }
 
@@ -152,6 +199,9 @@ void MainFrame::OnGameChanged() {
     aiWorker_->cancel();
     selector_.reset();
     RefreshView();
+    if (setup_.isComputerTurn(game_)) {
+        RequestAiMove(setup_.computer->difficulty);
+    }
 }
 
 void MainFrame::RequestAiMove(Difficulty difficulty) {
@@ -160,14 +210,24 @@ void MainFrame::RequestAiMove(Difficulty difficulty) {
 
 void MainFrame::OnAiResult(wxThreadEvent& event) {
     const auto reply = event.GetPayload<AiReply>();
+    // Ending a slide can run code that changes the game, so do it before checking the token.
+    boardPanel_->FinishSlide();
     // A cancelled search reports nothing, but one that finished just before the cancel can
     // still arrive; the generation check catches it.
     if (reply.token != aiGeneration_ || !reply.result.bestMove.has_value()) {
         return;
     }
-    if (game_.playMove(*reply.result.bestMove)) {
-        OnGameChanged();
+
+    const auto& move = *reply.result.bestMove;
+    const Board before = game_.board();
+    if (!game_.playMove(move)) {
+        return;
     }
+    OnGameChanged();
+
+    std::vector<Square> path{ move.from };
+    path.insert(path.end(), move.landings.begin(), move.landings.end());
+    boardPanel_->StartSlide(before, path, [this] { OnMoveShown(); });
 }
 
 void MainFrame::OnMoveShown() {
@@ -200,7 +260,11 @@ wxString MainFrame::StatusText(const BoardHighlights& highlights) const {
     }
 
     const Side side = game_.sideToMove();
-    wxString text = sidebar_->PlayerName(side) + " (" + sideName(side) + ") to move";
+    wxString text = sidebar_->PlayerName(side) + " (" + sideName(side) + ")";
+    if (setup_.isComputer(side)) {
+        return text + " is thinking\u2026";
+    }
+    text += " to move";
     if (selector_.isMidJump()) {
         text += ": continue the jump";
     } else if (!highlights.mustCapture.empty()) {

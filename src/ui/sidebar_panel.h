@@ -38,6 +38,9 @@ public:
     explicit SidebarPanel(wxWindow* parent);
 
     void SetState(const SidebarState& state);
+    // Marks `side` as the computer: its name is set to `label` and cannot be edited. The side
+    // that was the computer before gets its default name back. nullopt means two humans.
+    void SetComputerPlayer(std::optional<Side> side, const wxString& label);
     // Never empty: falls back to the side's color name.
     wxString PlayerName(Side side) const;
 
@@ -61,8 +64,11 @@ private:
     void SetActive(PlayerRow& row, bool active);
     void FitHistoryColumns();
 
+    PlayerRow& RowFor(Side side) { return side == Side::Black ? black_ : red_; }
+
     PlayerRow black_;
     PlayerRow red_;
+    std::optional<Side> computerSide_;
     wxStaticText* status_ = nullptr;
     wxListCtrl* history_ = nullptr;
     wxButton* undoButton_ = nullptr;

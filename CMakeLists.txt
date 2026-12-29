@@ -48,11 +48,12 @@ target_link_libraries(royal_checkers_ai PUBLIC royal_checkers_game Threads::Thre
 target_compile_options(royal_checkers_ai PRIVATE ${ROYAL_CHECKERS_WARNING_OPTIONS})
 
 add_library(royal_checkers_ui_logic STATIC
+    src/ui/game_setup.cpp
     src/ui/game_text.cpp
     src/ui/move_selector.cpp
 )
 
-target_link_libraries(royal_checkers_ui_logic PUBLIC royal_checkers_game)
+target_link_libraries(royal_checkers_ui_logic PUBLIC royal_checkers_game royal_checkers_ai)
 target_compile_options(royal_checkers_ui_logic PRIVATE ${ROYAL_CHECKERS_WARNING_OPTIONS})
 
 add_executable(royal_checkers
@@ -60,10 +61,11 @@ add_executable(royal_checkers
     src/main.cpp
     src/ui/board_panel.cpp
     src/ui/main_frame.cpp
+    src/ui/new_game_dialog.cpp
     src/ui/sidebar_panel.cpp
 )
 
-target_link_libraries(royal_checkers PRIVATE royal_checkers_ai royal_checkers_ui_logic ${wxWidgets_LIBRARIES})
+target_link_libraries(royal_checkers PRIVATE royal_checkers_ui_logic ${wxWidgets_LIBRARIES})
 
 target_include_directories(royal_checkers PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src

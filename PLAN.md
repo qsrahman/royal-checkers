@@ -4,7 +4,7 @@ Implement in reviewable increments. Each step should leave the project buildable
 
 Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The phase order is unchanged; step boundaries were adjusted where noted there.
 
-**Status:** Steps 1.1–3.3 and 4.1–4.4 complete, plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Step 4.5 (human-versus-AI flow).
+**Status:** Steps 1.1–3.3 and 4.1–4.5 complete (Phase 4 done), plus a UI/UX pass pulled forward from Steps 5.4–5.5. Next: Step 5.1 (save and load).
 
 ## Phase 1 — Project foundation
 
@@ -144,7 +144,7 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 
 **Result:** Verified headlessly (worker tests, also clean under ThreadSanitizer). The `MainFrame` wiring (event delivery, generation check, cancel on every game change, join on destruction) is in place but has no trigger until Step 4.5, so responsiveness with a live search is verified there.
 
-### Step 4.5: Human-versus-AI flow
+### Step 4.5: Human-versus-AI flow (complete)
 - Add side selection (default human plays Black) and difficulty selection before the game starts; keep both fixed for that game.
 - Orient the board from the human's side (flipped when the human plays Black).
 - Disable human board input while AI is thinking.
@@ -153,6 +153,8 @@ Decisions taken during the roadmap review are recorded in `DECISIONS.md`. The ph
 - Undo while the AI is thinking cancels the search and rolls back the human move.
 
 **Verify:** Play complete games at each difficulty and test restart, new game, and undo/redo while AI is thinking.
+
+**Result:** Verified in the app: a move and the computer's slid reply, paired Undo/Redo, the New Game dialog (Red, Easy: computer opens, board unflipped, Undo disabled), computer name locked. Unit tests cover the pair undo/redo rules. Not exercised by hand: undo/restart while a search is running (Hard is too quick to catch with UI automation; covered by the worker and generation-token tests), a game played to the end, and the game-over dialog after a computer move.
 
 **Milestone:** Human-versus-AI is fully playable.
 

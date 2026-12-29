@@ -120,6 +120,21 @@ void SidebarPanel::FitHistoryColumns() {
     history_->SetColumnWidth(2, moveWidth);
 }
 
+void SidebarPanel::SetComputerPlayer(std::optional<Side> side, const wxString& label) {
+    // ChangeValue, unlike SetValue, does not report a name change: the owner redraws itself.
+    for (const Side candidate : { Side::Black, Side::Red }) {
+        PlayerRow& row = RowFor(candidate);
+        if (side == candidate) {
+            row.name->ChangeValue(label);
+            row.name->Enable(false);
+        } else if (computerSide_ == candidate) {
+            row.name->ChangeValue(candidate == Side::Black ? "Player 1" : "Player 2");
+            row.name->Enable(true);
+        }
+    }
+    computerSide_ = side;
+}
+
 wxString SidebarPanel::PlayerName(Side side) const {
     const PlayerRow& row = side == Side::Black ? black_ : red_;
     wxString name = row.name->GetValue();

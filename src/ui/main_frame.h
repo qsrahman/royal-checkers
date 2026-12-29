@@ -8,6 +8,7 @@
 #include "ai/ai_worker.h"
 #include "game/game.h"
 #include "ui/board_panel.h"
+#include "ui/game_setup.h"
 #include "ui/move_selector.h"
 #include "ui/sidebar_panel.h"
 
@@ -24,14 +25,19 @@ private:
     void OnSquareClicked(Square square);
     void OnUndo();
     void OnRedo();
+    // New Game asks how to play; Restart repeats the current setup. Both ask before abandoning
+    // a game in progress.
     void StartNewGame();
+    void RestartGame();
+    bool ConfirmAbandon();
+    void BeginGame(const GameSetup& setup);
     // Every change to the game (move played, undo, redo, new game) goes through here so
     // that nothing stale, such as a partial selection, survives it.
     void OnGameChanged();
     // Runs once a played move has finished sliding into place.
     void OnMoveShown();
     // Starts a background search for the side to move. Its result is applied only if the game
-    // has not changed since (see aiGeneration_). Nothing calls it until human-vs-AI play exists.
+    // has not changed since (see aiGeneration_).
     void RequestAiMove(Difficulty difficulty);
     // Runs on the UI thread with the worker's result.
     void OnAiResult(wxThreadEvent& event);
@@ -43,6 +49,8 @@ private:
     wxString StatusText(const BoardHighlights& highlights) const;
 
     Game game_;
+    // Fixed for the length of a game; changed only by BeginGame.
+    GameSetup setup_;
     MoveSelector selector_;
     BoardPanel* boardPanel_;
     SidebarPanel* sidebar_;
