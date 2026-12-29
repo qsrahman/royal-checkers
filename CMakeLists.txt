@@ -12,8 +12,16 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(ROYAL_CHECKERS_BUILD_TESTS "Build unit tests" ON)
 
-if(APPLE)
-    set(CMAKE_MACOSX_BUNDLE ON)
+if(MSVC)
+    set(ROYAL_CHECKERS_WARNING_OPTIONS /W4)
+else()
+    set(ROYAL_CHECKERS_WARNING_OPTIONS
+        -Wall
+        -Wextra
+        -Wpedantic
+        -Wconversion
+        -Wsign-conversion
+    )
 endif()
 
 find_package(wxWidgets 3.2 REQUIRED COMPONENTS core base)
@@ -32,17 +40,7 @@ target_include_directories(royal_checkers PRIVATE
 
 target_compile_features(royal_checkers PRIVATE cxx_std_17)
 
-if(MSVC)
-    target_compile_options(royal_checkers PRIVATE /W4)
-else()
-    target_compile_options(royal_checkers PRIVATE
-        -Wall
-        -Wextra
-        -Wpedantic
-        -Wconversion
-        -Wsign-conversion
-    )
-endif()
+target_compile_options(royal_checkers PRIVATE ${ROYAL_CHECKERS_WARNING_OPTIONS})
 
 set_target_properties(royal_checkers PROPERTIES
     OUTPUT_NAME "RoyalCheckers"
@@ -60,6 +58,7 @@ if(ROYAL_CHECKERS_BUILD_TESTS)
     FetchContent_Declare(
         googletest
         URL https://github.com/google/googletest/archive/refs/tags/v1.15.2.zip
+        URL_HASH SHA256=f179ec217f9b3b3f3c6e8b02d3e7eda997b49e4ce26d6b235c9053bec9c0bf9f
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE
     )
     set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
