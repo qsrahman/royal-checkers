@@ -1,5 +1,6 @@
 #include "game/game.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace checkers {
@@ -32,45 +33,36 @@ Side Game::sideToMove() const noexcept {
     return currentState().position.sideToMove;
 }
 
-GameStatus Game::status() const {
-    const Board& currentBoard = board();
-    const Side currentSide = sideToMove();
-    const Side opponent = otherSide(currentSide);
+PositionKey Game::position() const noexcept {
+    return currentState().position;
+}
 
-    if (currentBoard.countPieces(currentSide) == 0) {
-        return winStatus(opponent);
-    }
-    if (currentBoard.countPieces(opponent) == 0) {
-        return winStatus(currentSide);
-    }
-    if (generateLegalMoves(currentBoard, currentSide).empty()) {
-        return winStatus(opponent);
-    }
-    if (isThreefoldRepetition() || currentState().noProgressPlies >= kNoProgressDrawPlies) {
-        return GameStatus::Draw;
-    }
-    return GameStatus::Ongoing;
+GameStatus Game::status() const {
+    return evaluateStatus(nullptr);
 }
 
 std::vector<Move> Game::legalMoves() const {
-    if (status() != GameStatus::Ongoing) {
+    std::vector<Move> legal;
+    if (evaluateStatus(&legal) != GameStatus::Ongoing) {
         return {};
     }
-    return generateLegalMoves(board(), sideToMove());
+    return legal;
 }
 
 bool Game::isLegalMove(const Move& move) const {
-    if (status() != GameStatus::Ongoing) {
+    std::vector<Move> legal;
+    if (evaluateStatus(&legal) != GameStatus::Ongoing) {
         return false;
     }
-    return checkers::isLegalMove(board(), sideToMove(), move);
+    return std::find(legal.begin(), legal.end(), move) != legal.end();
 }
 
 bool Game::playMove(const Move& move) {
-    if (status() != GameStatus::Ongoing) {
+    std::vector<Move> legal;
+    if (evaluateStatus(&legal) != GameStatus::Ongoing) {
         return false;
     }
-    if (!checkers::isLegalMove(board(), sideToMove(), move)) {
+    if (std::find(legal.begin(), legal.end(), move) == legal.end()) {
         return false;
     }
 
@@ -131,6 +123,32 @@ std::vector<HistoryEntry> Game::moveHistory() const {
 
 const Game::Snapshot& Game::currentState() const noexcept {
     return states_[currentIndex_];
+}
+
+GameStatus Game::evaluateStatus(std::vector<Move>* legalMoves) const {
+    const Board& currentBoard = board();
+    const Side currentSide = sideToMove();
+    const Side opponent = otherSide(currentSide);
+
+    if (currentBoard.countPieces(currentSide) == 0) {
+        return winStatus(opponent);
+    }
+    if (currentBoard.countPieces(opponent) == 0) {
+        return winStatus(currentSide);
+    }
+
+    std::vector<Move> moves = generateLegalMoves(currentBoard, currentSide);
+    const bool hasLegalMoves = !moves.empty();
+    if (legalMoves != nullptr) {
+        *legalMoves = std::move(moves);
+    }
+    if (!hasLegalMoves) {
+        return winStatus(opponent);
+    }
+    if (isThreefoldRepetition() || currentState().noProgressPlies >= kNoProgressDrawPlies) {
+        return GameStatus::Draw;
+    }
+    return GameStatus::Ongoing;
 }
 
 bool Game::isThreefoldRepetition() const {

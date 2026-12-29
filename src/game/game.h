@@ -39,6 +39,10 @@ public:
     const Board& board() const noexcept;
     Side sideToMove() const noexcept;
 
+    // Lightweight snapshot for consumers that must not share Game state, such as
+    // an AI search worker.
+    PositionKey position() const noexcept;
+
     // Wins take precedence over draws. A draw is declared after threefold repetition
     // or 80 consecutive player moves without a capture or promotion.
     GameStatus status() const;
@@ -68,6 +72,8 @@ private:
     };
 
     const Snapshot& currentState() const noexcept;
+    // Evaluates the current status and, when provided, outputs the side's legal moves.
+    GameStatus evaluateStatus(std::vector<Move>* legalMoves) const;
     bool isThreefoldRepetition() const;
 
     // states_[currentIndex_] is the current state and moves_[i] leads from states_[i]

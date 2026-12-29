@@ -56,6 +56,16 @@ Run tests:
 ctest --test-dir build --output-on-failure
 ```
 
+Verify the Release/`NDEBUG` build and tests as well:
+
+```sh
+cmake --preset release
+cmake --build --preset release --parallel
+ctest --preset release --output-on-failure
+```
+
+The `debug` preset points at `build/` and the `release` preset points at `build-release/`; the same presets work with `cmake --build --preset debug` and `ctest --preset debug`.
+
 Launch the application:
 
 ```sh

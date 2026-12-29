@@ -198,9 +198,11 @@ std::vector<Move> generateLegalMoves(const Board& board, Side side) {
 }
 
 bool isLegalMove(const Board& board, Side side, const Move& move) {
-    const std::vector<Move> captures = generateCaptures(board, side);
-    if (!captures.empty()) {
-        return std::find(captures.begin(), captures.end(), move) != captures.end();
+    if (move.isCapture()) {
+        return isCaptureMoveValid(board, side, move);
+    }
+    if (!generateCaptures(board, side).empty()) {
+        return false;
     }
     return isOrdinaryMoveValid(board, side, move);
 }

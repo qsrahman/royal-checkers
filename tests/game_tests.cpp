@@ -269,6 +269,8 @@ TEST(GameTest, ThreefoldRepetitionDrawsAndIsTerminal) {
     board.setPiece({ 7, 6 }, king(Side::Red));
     Game game(board, Side::Black);
 
+    // The custom initial position is the first occurrence; returning to it after
+    // four and eight plies makes it the second and third.
     const Move blackOut = makeMove({ at(0, 1), at(1, 0) });
     const Move redOut = makeMove({ at(7, 6), at(6, 7) });
     const Move blackBack = makeMove({ at(1, 0), at(0, 1) });
@@ -619,6 +621,122 @@ TEST(GameTest, UndoRedoRestoresRepetitionHistory) {
     EXPECT_EQ(game.sideToMove(), Side::Black);
     EXPECT_EQ(game.moveHistory().size(), 8u);
     EXPECT_FALSE(game.canRedo());
+}
+
+TEST(GameTest, PositionReturnsIndependentSnapshot) {
+    Board board;
+    board.setPiece({ 3, 2 }, king(Side::Black));
+    board.setPiece({ 4, 5 }, king(Side::Red));
+    Game game(board, Side::Black);
+
+    const PositionKey snapshot = game.position();
+    EXPECT_EQ(snapshot.board, board);
+    EXPECT_EQ(snapshot.sideToMove, Side::Black);
+
+    const Move move = makeMove({ at(3, 2), at(2, 1) });
+    ASSERT_TRUE(game.playMove(move));
+    EXPECT_EQ(game.sideToMove(), Side::Red);
+    EXPECT_NE(game.position(), snapshot);
+    EXPECT_EQ(snapshot.board, board);
+    EXPECT_EQ(snapshot.sideToMove, Side::Black);
+
+    EXPECT_EQ(generateLegalMoves(snapshot.board, snapshot.sideToMove),
+              generateLegalMoves(board, Side::Black));
+}
+
+TEST(GameTest, NewMoveAfterUndoFromTerminalDrawClearsRedo) {
+    Board board;
+    board.setPiece({ 0, 1 }, king(Side::Black));
+    board.setPiece({ 7, 6 }, king(Side::Red));
+    Game game(board, Side::Black);
+
+    const std::vector<Move> cycle = {
+        makeMove({ at(0, 1), at(1, 0) }),
+        makeMove({ at(7, 6), at(6, 7) }),
+        makeMove({ at(1, 0), at(0, 1) }),
+        makeMove({ at(6, 7), at(7, 6) }),
+    };
+    for (int ply = 0; ply < 8; ++ply) {
+        ASSERT_TRUE(game.playMove(cycle[static_cast<std::size_t>(ply % 4)])) << "ply " << ply;
+    }
+    ASSERT_EQ(game.status(), GameStatus::Draw);
+
+    ASSERT_TRUE(game.undo());
+    EXPECT_EQ(game.status(), GameStatus::Ongoing);
+    EXPECT_EQ(game.sideToMove(), Side::Red);
+    EXPECT_TRUE(game.canRedo());
+
+    const Move newMove = makeMove({ at(6, 7), at(5, 6) });
+    ASSERT_TRUE(game.isLegalMove(newMove));
+    ASSERT_TRUE(game.playMove(newMove));
+
+    EXPECT_FALSE(game.canRedo());
+    EXPECT_FALSE(game.redo());
+    EXPECT_EQ(game.status(), GameStatus::Ongoing);
+    EXPECT_EQ(game.sideToMove(), Side::Black);
+    ASSERT_TRUE(game.board().pieceAt({ 5, 6 }).has_value());
+    EXPECT_EQ(*game.board().pieceAt({ 5, 6 }), king(Side::Red));
+
+    const std::vector<HistoryEntry> history = game.moveHistory();
+    ASSERT_EQ(history.size(), 8u);
+    EXPECT_EQ(history.back().side, Side::Red);
+    EXPECT_EQ(history.back().move, newMove);
+}
+
+TEST(GameTest, UndoRedoRestoresNoProgressCounterAfterPromotionReset) {
+    Board board;
+    board.setPiece(kBottomCycle.front(), king(Side::Black));
+    board.setPiece(kTopCycle.front(), king(Side::Red));
+    board.setPiece({ 6, 7 }, man(Side::Black));
+    Game game(board, Side::Red);
+
+    std::size_t topIndex = 0;
+    std::size_t bottomIndex = 0;
+    for (int ply = 0; ply < 79; ++ply) {
+        if (ply % 2 == 0) {
+            ASSERT_TRUE(game.playMove(cycleMove(kTopCycle, topIndex))) << "ply " << ply;
+            topIndex = (topIndex + 1) % kTopCycle.size();
+        } else {
+            ASSERT_TRUE(game.playMove(cycleMove(kBottomCycle, bottomIndex))) << "ply " << ply;
+            bottomIndex = (bottomIndex + 1) % kBottomCycle.size();
+        }
+        EXPECT_EQ(game.status(), GameStatus::Ongoing) << "ply " << ply;
+    }
+    ASSERT_EQ(game.sideToMove(), Side::Black);
+    ASSERT_EQ(game.moveHistory().size(), 79u);
+
+    const Move promotion = ordinary(6, 7, 7, 6, true);
+    ASSERT_TRUE(game.isLegalMove(promotion));
+    ASSERT_TRUE(game.playMove(promotion));
+    const Board afterPromotion = game.board();
+    EXPECT_EQ(game.status(), GameStatus::Ongoing);
+    EXPECT_EQ(game.sideToMove(), Side::Red);
+    ASSERT_TRUE(game.board().pieceAt({ 7, 6 }).has_value());
+    EXPECT_EQ(*game.board().pieceAt({ 7, 6 }), king(Side::Black));
+
+    ASSERT_TRUE(game.undo());
+    EXPECT_EQ(game.status(), GameStatus::Ongoing);
+    EXPECT_EQ(game.sideToMove(), Side::Black);
+    EXPECT_EQ(game.moveHistory().size(), 79u);
+    EXPECT_TRUE(game.canRedo());
+    EXPECT_FALSE(game.board().pieceAt({ 7, 6 }).has_value());
+    ASSERT_TRUE(game.board().pieceAt({ 6, 7 }).has_value());
+    EXPECT_EQ(*game.board().pieceAt({ 6, 7 }), man(Side::Black));
+
+    ASSERT_TRUE(game.redo());
+    EXPECT_EQ(game.board(), afterPromotion);
+    EXPECT_EQ(game.status(), GameStatus::Ongoing);
+    EXPECT_EQ(game.sideToMove(), Side::Red);
+    EXPECT_EQ(game.moveHistory().size(), 80u);
+
+    ASSERT_TRUE(game.undo());
+    ASSERT_EQ(game.sideToMove(), Side::Black);
+    const Move nonProgressMove = cycleMove(kBottomCycle, bottomIndex);
+    ASSERT_TRUE(game.isLegalMove(nonProgressMove));
+    ASSERT_TRUE(game.playMove(nonProgressMove));
+    EXPECT_EQ(game.status(), GameStatus::Draw);
+    EXPECT_FALSE(game.canRedo());
+    EXPECT_EQ(game.moveHistory().size(), 80u);
 }
 
 }  // namespace
