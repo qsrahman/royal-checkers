@@ -9,19 +9,13 @@
 #include <vector>
 
 #include "game/board.h"
+#include "ui/game_text.h"
 
 namespace checkers {
 
 class CapturedStrip;
 class CardPanel;
 class PieceSwatch;
-
-// One full move in the history: Black's turn and Red's reply (empty until played).
-struct HistoryRow {
-    wxString number;
-    wxString black;
-    wxString red;
-};
 
 // Everything the sidebar displays. The owner derives it from the game.
 struct SidebarState {
@@ -84,6 +78,7 @@ private:
     wxStaticText* status_ = nullptr;
     wxPanel* historyCard_ = nullptr;
     wxListCtrl* history_ = nullptr;
+    std::vector<HistoryRow> shownHistory_;  // What history_ lists now.
     wxStaticText* noMoves_ = nullptr;
     wxButton* undoButton_ = nullptr;
     wxButton* redoButton_ = nullptr;

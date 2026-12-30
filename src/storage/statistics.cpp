@@ -15,12 +15,6 @@ using Json = nlohmann::ordered_json;
 
 constexpr std::size_t kMaxStatisticsBytes = 64 * 1024;
 
-StatisticsResult refuse(const std::string& message) {
-    StatisticsResult result;
-    result.error = message;
-    return result;
-}
-
 // Reads a non-negative count; false if it is missing, not a whole number, or out of range.
 bool readCount(const Json& object, const char* key, int& out) {
     const auto found = object.find(key);
@@ -109,12 +103,12 @@ std::string serializeStatistics(const Statistics& statistics) {
 StatisticsResult parseStatistics(std::string_view text) {
     const Json root = Json::parse(text.begin(), text.end(), nullptr, false);
     if (root.is_discarded() || !root.is_object()) {
-        return refuse("the statistics file is not valid JSON");
+        return refused<StatisticsResult>("the statistics file is not valid JSON");
     }
     const auto version = root.find("version");
     if (version == root.end() || !version->is_number_integer() ||
         version->get<long long>() != kStatisticsVersion) {
-        return refuse("the statistics file is from a different version");
+        return refused<StatisticsResult>("the statistics file is from a different version");
     }
 
     StatisticsResult result;
@@ -131,7 +125,7 @@ StatisticsResult parseStatistics(std::string_view text) {
         readCount(*local, "redWins", statistics.local.redWins) &&
         readCount(*local, "draws", statistics.local.draws);
     if (!valid) {
-        return refuse("the statistics are missing, incomplete, or out of range");
+        return refused<StatisticsResult>("the statistics are missing, incomplete, or out of range");
     }
     return result;
 }

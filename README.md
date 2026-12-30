@@ -37,7 +37,7 @@ See [SPECS.md](SPECS.md) for the complete requirements and [DECISIONS.md](DECISI
 - macOS development environment.
 - Xcode or the Xcode Command Line Tools (`xcode-select --install`): Apple Clang, plus the macOS SDK and `codesign`/`hdiutil` used for packaging. Another C++17 compiler works for the engine, not for the macOS app.
 - CMake 3.20 or later.
-- wxWidgets 3.2 or later.
+- wxWidgets 3.2 or later, for the application only (`-DROYAL_CHECKERS_BUILD_APP=OFF` builds and tests the engine, AI, and storage without it).
 - nlohmann/json 3.12.0 for save files (header-only; pinned by hash and fetched by CMake at configure time, so the first configure needs network access).
 - GoogleTest for tests (pinned and fetched by CMake at configure time; the first configure needs network access).
 - A package manager such as Homebrew is a convenient way to install local development dependencies.

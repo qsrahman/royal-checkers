@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <utility>
 
 namespace checkers {
 
@@ -24,6 +25,14 @@ struct FileText {
 // Reads a regular file of at most `maxBytes`. A missing file is reported as such, not as an error.
 FileText readSmallFile(const std::filesystem::path& path, std::size_t maxBytes);
 
+// A Result (see loadWithParser) that carries only an error message, for refusing input.
+template <typename Result>
+Result refused(std::string message) {
+    Result result;
+    result.error = std::move(message);
+    return result;
+}
+
 // Loads a small file of the given kind ("settings", "statistics") through `parse`, which turns its
 // text into a Result. A missing file is not an error: it gives a default-constructed Result. A file
 // that cannot be read gives a Result whose `error` says so. `Result` needs a default constructor
@@ -35,11 +44,9 @@ Result loadWithParser(const std::filesystem::path& path, std::size_t maxBytes, c
     switch (file.status) {
         case FileText::Status::Missing:
             return {};
-        case FileText::Status::Unusable: {
-            Result result;
-            result.error = std::string("the ") + kind + " file is not usable: " + file.error;
-            return result;
-        }
+        case FileText::Status::Unusable:
+            return refused<Result>(std::string("the ") + kind + " file is not usable: " +
+                                   file.error);
         case FileText::Status::Ok:
             break;
     }

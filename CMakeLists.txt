@@ -6,11 +6,6 @@ project(RoyalCheckers
     LANGUAGES CXX
 )
 
-if(APPLE)
-    # Sound playback uses NSSound (src/ui/sound_player.mm).
-    enable_language(OBJCXX)
-endif()
-
 # The AI's search effort is a node budget, so an unoptimized build makes the computer slow; make
 # Release the default for single-configuration generators when none is given.
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -31,6 +26,8 @@ if(NOT MSVC)
 endif()
 
 option(ROYAL_CHECKERS_BUILD_TESTS "Build unit tests" ON)
+# Turn off to build only the engine, AI, storage, and tests, which need no wxWidgets.
+option(ROYAL_CHECKERS_BUILD_APP "Build the wxWidgets desktop application" ON)
 
 if(MSVC)
     set(ROYAL_CHECKERS_WARNING_OPTIONS /W4)
@@ -43,9 +40,6 @@ else()
         -Wsign-conversion
     )
 endif()
-
-find_package(wxWidgets 3.2 REQUIRED COMPONENTS core base)
-include(${wxWidgets_USE_FILE})
 
 add_library(royal_checkers_game STATIC
     src/game/board.cpp
@@ -98,81 +92,96 @@ add_library(royal_checkers_ui_logic STATIC
 target_link_libraries(royal_checkers_ui_logic PUBLIC royal_checkers_game royal_checkers_ai)
 target_compile_options(royal_checkers_ui_logic PRIVATE ${ROYAL_CHECKERS_WARNING_OPTIONS})
 
-# Sound effects are copied into Contents/Resources/sounds, where SoundPlayer looks for them.
-set(ROYAL_CHECKERS_SOUNDS
-    assets/sounds/move.wav
-    assets/sounds/capture.wav
-    assets/sounds/promotion.wav
-    assets/sounds/game_end.wav
-)
-set_source_files_properties(${ROYAL_CHECKERS_SOUNDS} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/sounds)
+if(ROYAL_CHECKERS_BUILD_APP)
+    find_package(wxWidgets 3.2 REQUIRED COMPONENTS core base)
+    if(APPLE)
+        # Sound playback uses NSSound (src/ui/sound_player.mm).
+        enable_language(OBJCXX)
+    endif()
 
-set_source_files_properties(src/ui/sound_player.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+    # Sound effects are copied into Contents/Resources/sounds, where SoundPlayer looks for them.
+    set(ROYAL_CHECKERS_SOUNDS
+        assets/sounds/move.wav
+        assets/sounds/capture.wav
+        assets/sounds/promotion.wav
+        assets/sounds/game_end.wav
+    )
+    set_source_files_properties(${ROYAL_CHECKERS_SOUNDS} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/sounds)
 
-# The icon goes to Contents/Resources like the sounds: Assets.car holds the layered icon that
-# macOS 26 and later draw at full size, and the .icns is the fallback for older releases. Both are
-# compiled by tools/make_icon.py and committed, so building needs no Xcode-only tools.
-set(ROYAL_CHECKERS_ICON assets/icon/RoyalCheckers.icns assets/icon/Assets.car)
-set_source_files_properties(${ROYAL_CHECKERS_ICON} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    set_source_files_properties(src/ui/sound_player.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 
-add_executable(royal_checkers
-    MACOSX_BUNDLE
-    src/main.cpp
-    src/ui/board_panel.cpp
-    src/ui/dialogs.cpp
-    src/ui/main_frame.cpp
-    src/ui/piece_art.cpp
-    src/ui/sidebar_panel.cpp
-    src/ui/sound_player.mm
-    ${ROYAL_CHECKERS_SOUNDS}
-    ${ROYAL_CHECKERS_ICON}
-)
+    # The icon goes to Contents/Resources like the sounds: Assets.car holds the layered icon that
+    # macOS 26 and later draw at full size, and the .icns is the fallback for older releases. Both are
+    # compiled by tools/make_icon.py and committed, so building needs no Xcode-only tools.
+    set(ROYAL_CHECKERS_ICON assets/icon/RoyalCheckers.icns assets/icon/Assets.car)
+    set_source_files_properties(${ROYAL_CHECKERS_ICON} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
 
-target_link_libraries(royal_checkers PRIVATE royal_checkers_storage royal_checkers_ui_logic ${wxWidgets_LIBRARIES})
+    add_executable(royal_checkers
+        MACOSX_BUNDLE
+        src/main.cpp
+        src/ui/board_panel.cpp
+        src/ui/dialogs.cpp
+        src/ui/main_frame.cpp
+        src/ui/piece_art.cpp
+        src/ui/sidebar_panel.cpp
+        src/ui/sound_player.mm
+        ${ROYAL_CHECKERS_SOUNDS}
+        ${ROYAL_CHECKERS_ICON}
+    )
 
-target_include_directories(royal_checkers PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/src
-)
+    target_link_libraries(royal_checkers PRIVATE royal_checkers_storage royal_checkers_ui_logic ${wxWidgets_LIBRARIES})
+    # wxWidgets' flags apply to the app alone (not the engine, AI, storage, or tests), which is why
+    # UseWxWidgets.cmake, which applies them to the whole directory, is not used.
+    target_include_directories(royal_checkers SYSTEM PRIVATE ${wxWidgets_INCLUDE_DIRS})
+    target_link_directories(royal_checkers PRIVATE ${wxWidgets_LIBRARY_DIRS})
+    target_compile_definitions(royal_checkers PRIVATE ${wxWidgets_DEFINITIONS}
+        $<$<CONFIG:Debug>:${wxWidgets_DEFINITIONS_DEBUG}>)
+    target_compile_options(royal_checkers PRIVATE ${wxWidgets_CXX_FLAGS})
 
-# The About box shows the version from project(), so it cannot drift from the bundle's.
-target_compile_definitions(royal_checkers PRIVATE ROYAL_CHECKERS_VERSION="${PROJECT_VERSION}")
+    target_include_directories(royal_checkers PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
 
-target_compile_features(royal_checkers PRIVATE cxx_std_17)
+    # The About box shows the version from project(), so it cannot drift from the bundle's.
+    target_compile_definitions(royal_checkers PRIVATE ROYAL_CHECKERS_VERSION="${PROJECT_VERSION}")
 
-target_compile_options(royal_checkers PRIVATE ${ROYAL_CHECKERS_WARNING_OPTIONS})
+    target_compile_features(royal_checkers PRIVATE cxx_std_17)
 
-# Oldest macOS the bundle supports: the Homebrew wxWidgets libraries copied into it are built for
-# this release, so it cannot honestly be lower. Override at configure time if yours differ.
-set(ROYAL_CHECKERS_MIN_MACOS "27.0" CACHE STRING "Minimum macOS version written to Info.plist")
+    target_compile_options(royal_checkers PRIVATE ${ROYAL_CHECKERS_WARNING_OPTIONS})
 
-set_target_properties(royal_checkers PROPERTIES
-    OUTPUT_NAME "RoyalCheckers"
-    MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Info.plist.in"
-    MACOSX_BUNDLE_BUNDLE_NAME "Royal Checkers"
-    MACOSX_BUNDLE_GUI_IDENTIFIER "com.qsrahman.royalcheckers"
-    MACOSX_BUNDLE_ICON_FILE "RoyalCheckers.icns"
-    MACOSX_BUNDLE_COPYRIGHT "Copyright (c) 2026 Que (qsrahman). MIT License."
-    MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
-    MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
-)
+    # Oldest macOS the bundle supports: the Homebrew wxWidgets libraries copied into it are built for
+    # this release, so it cannot honestly be lower. Override at configure time if yours differ.
+    set(ROYAL_CHECKERS_MIN_MACOS "27.0" CACHE STRING "Minimum macOS version written to Info.plist")
 
-# `cmake --install build --prefix <dir>` writes a self-contained RoyalCheckers.app: the Homebrew
-# libraries it uses (wxWidgets and what they depend on) are copied into Contents/Frameworks and
-# their install names are rewritten, then the bundle is signed ad hoc so it runs on Apple Silicon.
-# Ad hoc signing is not Developer ID signing and does not notarize the app (see README).
-if(APPLE)
-    install(TARGETS royal_checkers BUNDLE DESTINATION .)
-    install(CODE "
-        # fixup_bundle needs an absolute path, and --prefix may be relative (for example dist).
-        file(REAL_PATH \"\${CMAKE_INSTALL_PREFIX}/RoyalCheckers.app\" royalCheckersApp)
-        include(BundleUtilities)
-        fixup_bundle(\"\${royalCheckersApp}\" \"\" \"${wxWidgets_LIBRARY_DIRS};/opt/homebrew/lib\")
-        execute_process(COMMAND codesign --force --deep --sign - \"\${royalCheckersApp}\"
-                        RESULT_VARIABLE signResult)
-        if(NOT signResult EQUAL 0)
-            message(FATAL_ERROR \"codesign failed for the application bundle\")
-        endif()
-    ")
+    set_target_properties(royal_checkers PROPERTIES
+        OUTPUT_NAME "RoyalCheckers"
+        MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Info.plist.in"
+        MACOSX_BUNDLE_BUNDLE_NAME "Royal Checkers"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "com.qsrahman.royalcheckers"
+        MACOSX_BUNDLE_ICON_FILE "RoyalCheckers.icns"
+        MACOSX_BUNDLE_COPYRIGHT "Copyright (c) 2026 Que (qsrahman). MIT License."
+        MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+    )
+
+    # `cmake --install build --prefix <dir>` writes a self-contained RoyalCheckers.app: the Homebrew
+    # libraries it uses (wxWidgets and what they depend on) are copied into Contents/Frameworks and
+    # their install names are rewritten, then the bundle is signed ad hoc so it runs on Apple Silicon.
+    # Ad hoc signing is not Developer ID signing and does not notarize the app (see README).
+    if(APPLE)
+        install(TARGETS royal_checkers BUNDLE DESTINATION .)
+        install(CODE "
+            # fixup_bundle needs an absolute path, and --prefix may be relative (for example dist).
+            file(REAL_PATH \"\${CMAKE_INSTALL_PREFIX}/RoyalCheckers.app\" royalCheckersApp)
+            include(BundleUtilities)
+            fixup_bundle(\"\${royalCheckersApp}\" \"\" \"${wxWidgets_LIBRARY_DIRS};/opt/homebrew/lib\")
+            execute_process(COMMAND codesign --force --deep --sign - \"\${royalCheckersApp}\"
+                            RESULT_VARIABLE signResult)
+            if(NOT signResult EQUAL 0)
+                message(FATAL_ERROR \"codesign failed for the application bundle\")
+            endif()
+        ")
+    endif()
 endif()
 
 if(ROYAL_CHECKERS_BUILD_TESTS)

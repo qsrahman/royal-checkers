@@ -53,6 +53,68 @@ std::string describeEndReason(const Game& game) {
     return "";
 }
 
+std::vector<HistoryRow> describeHistory(const Game& game) {
+    std::vector<HistoryRow> rows;
+    for (const HistoryEntry& entry : game.moveHistory()) {
+        if (entry.side == Side::Black || rows.empty() || !rows.back().red.empty()) {
+            rows.push_back({ std::to_string(rows.size() + 1) + ".", "", "" });
+        }
+        (entry.side == Side::Black ? rows.back().black : rows.back().red) =
+            describeMove(entry.move);
+    }
+    return rows;
+}
+
+std::optional<Side> statusSide(const Game& game) {
+    switch (game.status()) {
+        case GameStatus::Ongoing:
+            return game.sideToMove();
+        case GameStatus::BlackWins:
+            return Side::Black;
+        case GameStatus::RedWins:
+            return Side::Red;
+        case GameStatus::Draw:
+            break;
+    }
+    return std::nullopt;
+}
+
+std::string describeStatus(const Game& game, const GameSetup& setup, const StatusOptions& options) {
+    const auto label = [&](Side side) {
+        const std::string& name = side == Side::Black ? options.blackName : options.redName;
+        if (!options.withColour) {
+            return name;
+        }
+        return setup.isComputer(side) ? name + " as " + sideName(side)
+                                      : name + " (" + sideName(side) + ")";
+    };
+
+    const std::string reason = describeEndReason(game);
+    switch (game.status()) {
+        case GameStatus::RedWins:
+            return label(Side::Red) + " wins\n" + reason;
+        case GameStatus::BlackWins:
+            return label(Side::Black) + " wins\n" + reason;
+        case GameStatus::Draw:
+            return "Draw\n" + reason;
+        case GameStatus::Ongoing:
+            break;
+    }
+
+    const Side side = game.sideToMove();
+    std::string text = label(side);
+    if (setup.isComputer(side)) {
+        return text + " is thinking\xE2\x80\xA6";
+    }
+    text += " to move";
+    if (options.midJump) {
+        text += ": continue the jump";
+    } else if (options.mustCapture) {
+        text += ": capture required";
+    }
+    return text;
+}
+
 int piecesCapturedBy(const Board& board, Side capturer) {
     const Side opponent = opponentOf(capturer);
     return Board::startingPosition().countPieces(opponent) - board.countPieces(opponent);

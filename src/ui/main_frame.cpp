@@ -435,40 +435,14 @@ void MainFrame::ShowGameOver() {
     }
 }
 
-wxString MainFrame::PlayerLabel(Side side, bool withColour) const {
-    const wxString name = sidebar_->PlayerName(side);
-    if (!withColour) {
-        return name;
-    }
-    return setup_.isComputer(side) ? name + " as " + sideName(side)
-                                   : name + " (" + sideName(side) + ")";
-}
-
 wxString MainFrame::StatusText(const BoardHighlights& highlights, bool withColour) const {
-    const wxString reason = describeEndReason(game_);
-    switch (game_.status()) {
-        case GameStatus::RedWins:
-            return PlayerLabel(Side::Red, withColour) + " wins\n" + reason;
-        case GameStatus::BlackWins:
-            return PlayerLabel(Side::Black, withColour) + " wins\n" + reason;
-        case GameStatus::Draw:
-            return "Draw\n" + reason;
-        case GameStatus::Ongoing:
-            break;
-    }
-
-    const Side side = game_.sideToMove();
-    wxString text = PlayerLabel(side, withColour);
-    if (setup_.isComputer(side)) {
-        return text + " is thinking\u2026";
-    }
-    text += " to move";
-    if (selector_.isMidJump()) {
-        text += ": continue the jump";
-    } else if (!highlights.mustCapture.empty()) {
-        text += ": capture required";
-    }
-    return text;
+    StatusOptions options;
+    options.blackName = sidebar_->PlayerName(Side::Black).utf8_string();
+    options.redName = sidebar_->PlayerName(Side::Red).utf8_string();
+    options.withColour = withColour;
+    options.midJump = selector_.isMidJump();
+    options.mustCapture = !highlights.mustCapture.empty();
+    return wxString::FromUTF8(describeStatus(game_, setup_, options));
 }
 
 void MainFrame::RefreshView() {
@@ -477,34 +451,13 @@ void MainFrame::RefreshView() {
 
     SidebarState state;
     state.status = StatusText(highlights, false);
-    switch (game_.status()) {
-        case GameStatus::Ongoing:
-            state.statusSide = game_.sideToMove();
-            break;
-        case GameStatus::BlackWins:
-            state.statusSide = Side::Black;
-            break;
-        case GameStatus::RedWins:
-            state.statusSide = Side::Red;
-            break;
-        case GameStatus::Draw:
-            break;
-    }
+    state.statusSide = statusSide(game_);
     if (game_.status() == GameStatus::Ongoing) {
         state.activeSide = game_.sideToMove();
     }
     state.blackCaptured = piecesCapturedBy(game_.board(), Side::Black);
     state.redCaptured = piecesCapturedBy(game_.board(), Side::Red);
-
-    // One row per full move: Black's turn, then Red's reply.
-    for (const HistoryEntry& entry : game_.moveHistory()) {
-        const wxString text = describeMove(entry.move);
-        if (entry.side == Side::Black || state.history.empty() ||
-            !state.history.back().red.empty()) {
-            state.history.push_back({ wxString::Format("%zu.", state.history.size() + 1), "", "" });
-        }
-        (entry.side == Side::Black ? state.history.back().black : state.history.back().red) = text;
-    }
+    state.history = describeHistory(game_);
     state.canUndo = CanUndo();
     state.canRedo = CanRedo();
     sidebar_->SetState(state);

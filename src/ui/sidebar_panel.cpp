@@ -368,21 +368,27 @@ void SidebarPanel::SetState(const SidebarState& state) {
         row.card->Layout();
     }
 
-    history_->Freeze();
-    history_->DeleteAllItems();
-    long index = 0;
-    for (const HistoryRow& row : state.history) {
-        history_->InsertItem(index, row.number);
-        history_->SetItem(index, 1, row.black);
-        history_->SetItem(index, 2, row.red);
-        ++index;
+    // The list is rebuilt only when the history changed. Every selection click refreshes the
+    // sidebar, and rebuilding would throw away where the player had scrolled to.
+    if (state.history != shownHistory_) {
+        history_->Freeze();
+        history_->DeleteAllItems();
+        long index = 0;
+        for (const HistoryRow& row : state.history) {
+            history_->InsertItem(index, wxString::FromUTF8(row.number));
+            history_->SetItem(index, 1, wxString::FromUTF8(row.black));
+            history_->SetItem(index, 2, wxString::FromUTF8(row.red));
+            ++index;
+        }
+        if (index > 0) {
+            history_->EnsureVisible(index - 1);
+        }
+        history_->Thaw();
+        shownHistory_ = state.history;
     }
-    if (index > 0) {
-        history_->EnsureVisible(index - 1);
-    }
-    history_->Thaw();
-    historyCard_->Show(index > 0);
-    noMoves_->Show(index == 0);
+    const bool hasMoves = !state.history.empty();
+    historyCard_->Show(hasMoves);
+    noMoves_->Show(!hasMoves);
 
     undoButton_->Enable(state.canUndo);
     redoButton_->Enable(state.canRedo);

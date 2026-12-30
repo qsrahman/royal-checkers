@@ -40,6 +40,14 @@ int finishedScore(const TurnState& state, GameStatus status, int ply) {
     return sideToMoveWins ? kWinScore - ply : -(kWinScore - ply);
 }
 
+// The result for a root that is already decided: no move, the final score, one position seen.
+SearchResult finishedResult(const TurnState& root, GameStatus status) {
+    SearchResult finished;
+    finished.score = finishedScore(root, status, 0);
+    finished.nodes = 1;
+    return finished;
+}
+
 int mobility(const Board& board, Side side) {
     return static_cast<int>(generateLegalMoves(board, side).size());
 }
@@ -286,16 +294,13 @@ SearchResult searchMinimax(const TurnState& root, int depth, Evaluation evaluati
                            const EarlierPositions& earlier) {
     assert(depth >= 1 && "searchMinimax requires a positive depth");
 
-    SearchResult result;
-    result.nodes = 1;
-
     std::vector<Move> legal;
     const GameStatus status = statusOf(root, legal);
     if (status != GameStatus::Ongoing) {
-        result.score = finishedScore(root, status, 0);
-        return result;
+        return finishedResult(root, status);
     }
 
+    SearchResult result;
     Search search(evaluation, root, earlier);
     search.budget.nodes = 1;
     result.score = -kInfinity;
@@ -317,10 +322,7 @@ SearchResult searchAlphaBeta(const TurnState& root, int depth, Evaluation evalua
     std::vector<Move> legal;
     const GameStatus status = statusOf(root, legal);
     if (status != GameStatus::Ongoing) {
-        SearchResult finished;
-        finished.score = finishedScore(root, status, 0);
-        finished.nodes = 1;
-        return finished;
+        return finishedResult(root, status);
     }
 
     Search search(evaluation, root, earlier);
@@ -349,10 +351,7 @@ SearchResult searchBestMove(const TurnState& root, const DifficultySettings& set
     std::vector<Move> legal;
     const GameStatus status = statusOf(root, legal);
     if (status != GameStatus::Ongoing) {
-        SearchResult finished;
-        finished.score = finishedScore(root, status, 0);
-        finished.nodes = 1;
-        return finished;
+        return finishedResult(root, status);
     }
 
     Search search(settings.evaluation, root, earlier);
