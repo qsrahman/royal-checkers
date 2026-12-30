@@ -258,7 +258,7 @@ SidebarPanel::PlayerRow SidebarPanel::BuildPlayerCard(Side side) {
     row.toMove->SetFont(row.toMove->GetFont().Smaller().Bold());
     row.toMove->Hide();
     // The strip shows the opponent's pieces that this side has taken.
-    row.captured = new CapturedStrip(row.card, side == Side::Black ? Side::Red : Side::Black);
+    row.captured = new CapturedStrip(row.card, opponentOf(side));
 
     auto* nameRow = new wxBoxSizer(wxHORIZONTAL);
     nameRow->Add(row.name, wxSizerFlags(1).CenterVertical());

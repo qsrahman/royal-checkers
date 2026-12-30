@@ -51,7 +51,6 @@ std::vector<Move> generateCaptures(const Board& board, Side side);
 // Legal complete turns under the mandatory-capture rule: complete capture sequences if
 // any exist for the side, otherwise ordinary moves.
 std::vector<Move> generateLegalMoves(const Board& board, Side side);
-bool isLegalMove(const Board& board, Side side, const Move& move);
 
 // Applies a valid complete turn, removing all captured pieces and crowning a man that
 // reaches the opponent's back rank. A malformed move leaves the board unchanged (and

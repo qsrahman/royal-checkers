@@ -810,27 +810,6 @@ TEST(GameTest, UndoRedoRestoresRepetitionHistory) {
     EXPECT_FALSE(game.canRedo());
 }
 
-TEST(GameTest, PositionReturnsIndependentSnapshot) {
-    Board board;
-    board.setPiece({ 3, 2 }, king(Side::Black));
-    board.setPiece({ 4, 5 }, king(Side::Red));
-    Game game(board, Side::Black);
-
-    const PositionKey snapshot = game.position();
-    EXPECT_EQ(snapshot.board, board);
-    EXPECT_EQ(snapshot.sideToMove, Side::Black);
-
-    const Move move = makeMove({ at(3, 2), at(2, 1) });
-    ASSERT_TRUE(game.playMove(move));
-    EXPECT_EQ(game.sideToMove(), Side::Red);
-    EXPECT_NE(game.position(), snapshot);
-    EXPECT_EQ(snapshot.board, board);
-    EXPECT_EQ(snapshot.sideToMove, Side::Black);
-
-    EXPECT_EQ(generateLegalMoves(snapshot.board, snapshot.sideToMove),
-              generateLegalMoves(board, Side::Black));
-}
-
 TEST(GameTest, NewMoveAfterUndoFromTerminalDrawClearsRedo) {
     Board board;
     board.setPiece({ 0, 1 }, king(Side::Black));

@@ -28,13 +28,9 @@ wxSizer* makeTable(wxWindow* parent, int columns, const std::vector<std::vector<
     return grid;
 }
 
-wxString number(int value) {
-    return wxString::Format("%d", value);
-}
-
 std::vector<wxString> computerRow(const wxString& label, const ComputerRecord& record) {
-    return { label, number(record.games()), number(record.wins), number(record.losses),
-             number(record.draws) };
+    return { label, wxString::Format("%d", record.games()), wxString::Format("%d", record.wins),
+             wxString::Format("%d", record.losses), wxString::Format("%d", record.draws) };
 }
 
 }  // namespace
@@ -83,7 +79,7 @@ GameSetup NewGameDialog::setup() const {
     GameSetup result;
     if (mode_->GetSelection() == kVsComputer) {
         const Side human = side_->GetSelection() == 0 ? Side::Black : Side::Red;
-        result.computer = ComputerOpponent{ human == Side::Black ? Side::Red : Side::Black,
+        result.computer = ComputerOpponent{ opponentOf(human),
                                             static_cast<Difficulty>(difficulty_->GetSelection()) };
     }
     return result;
@@ -144,24 +140,28 @@ StatisticsDialog::StatisticsDialog(wxWindow* parent, const Statistics& statistic
     auto* computer = new wxStaticBoxSizer(wxVERTICAL, this, "Against the computer (your results)");
     computer->Add(makeTable(computer->GetStaticBox(), 5,
                             { { "", "Games", "Won", "Lost", "Drawn" },
-                              computerRow(difficultyName(Difficulty::Easy), statistics.easy),
-                              computerRow(difficultyName(Difficulty::Medium), statistics.medium),
-                              computerRow(difficultyName(Difficulty::Hard), statistics.hard),
+                              computerRow(difficultyName(Difficulty::Easy),
+                                          statistics.vsComputer(Difficulty::Easy)),
+                              computerRow(difficultyName(Difficulty::Medium),
+                                          statistics.vsComputer(Difficulty::Medium)),
+                              computerRow(difficultyName(Difficulty::Hard),
+                                          statistics.vsComputer(Difficulty::Hard)),
                               computerRow("All", statistics.totalVsComputer()) }),
                   wxSizerFlags().Border(wxALL, kPad));
 
     auto* local = new wxStaticBoxSizer(wxVERTICAL, this, "Two players");
-    local->Add(
-        makeTable(local->GetStaticBox(), 5,
-                  { { "", "Games", "Black won", "Red won", "Drawn" },
-                    { "All", number(statistics.local.games()), number(statistics.local.blackWins),
-                      number(statistics.local.redWins), number(statistics.local.draws) } }),
-        wxSizerFlags().Border(wxALL, kPad));
+    local->Add(makeTable(local->GetStaticBox(), 5,
+                         { { "", "Games", "Black won", "Red won", "Drawn" },
+                           { "All", wxString::Format("%d", statistics.local.games()),
+                             wxString::Format("%d", statistics.local.blackWins),
+                             wxString::Format("%d", statistics.local.redWins),
+                             wxString::Format("%d", statistics.local.draws) } }),
+               wxSizerFlags().Border(wxALL, kPad));
 
     auto* overall = new wxStaticBoxSizer(wxVERTICAL, this, "Overall");
     overall->Add(makeTable(overall->GetStaticBox(), 2,
-                           { { "Games played", number(statistics.totalGames()) },
-                             { "Drawn", number(statistics.totalDraws()) } }),
+                           { { "Games played", wxString::Format("%d", statistics.totalGames()) },
+                             { "Drawn", wxString::Format("%d", statistics.totalDraws()) } }),
                  wxSizerFlags().Border(wxALL, kPad));
 
     auto* layout = new wxBoxSizer(wxVERTICAL);

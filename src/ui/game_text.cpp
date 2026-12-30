@@ -54,7 +54,7 @@ std::string describeEndReason(const Game& game) {
 }
 
 int piecesCapturedBy(const Board& board, Side capturer) {
-    const Side opponent = capturer == Side::Red ? Side::Black : Side::Red;
+    const Side opponent = opponentOf(capturer);
     return Board::startingPosition().countPieces(opponent) - board.countPieces(opponent);
 }
 

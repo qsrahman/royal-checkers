@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -34,13 +36,16 @@ struct LocalRecord {
 };
 
 struct Statistics {
-    ComputerRecord easy;
-    ComputerRecord medium;
-    ComputerRecord hard;
+    // Indexed by Difficulty.
+    std::array<ComputerRecord, 3> computer;
     LocalRecord local;
 
-    ComputerRecord& vsComputer(Difficulty difficulty) noexcept;
-    const ComputerRecord& vsComputer(Difficulty difficulty) const noexcept;
+    ComputerRecord& vsComputer(Difficulty difficulty) noexcept {
+        return computer[static_cast<std::size_t>(difficulty)];
+    }
+    const ComputerRecord& vsComputer(Difficulty difficulty) const noexcept {
+        return computer[static_cast<std::size_t>(difficulty)];
+    }
 
     // All games against the computer, at any difficulty.
     ComputerRecord totalVsComputer() const noexcept;

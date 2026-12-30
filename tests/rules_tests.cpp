@@ -27,6 +27,12 @@ std::ostream& operator<<(std::ostream& os, const Move& move) {
 
 namespace {
 
+// Legality is whatever the engine generates for the side.
+bool isLegalMove(const Board& board, Side side, const Move& move) {
+    const std::vector<Move> legal = generateLegalMoves(board, side);
+    return std::find(legal.begin(), legal.end(), move) != legal.end();
+}
+
 Square at(int row, int col) {
     return Square{ row, col };
 }

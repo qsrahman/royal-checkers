@@ -7,10 +7,6 @@ namespace checkers {
 
 namespace {
 
-Side otherSide(Side side) noexcept {
-    return side == Side::Red ? Side::Black : Side::Red;
-}
-
 GameStatus winStatus(Side winner) noexcept {
     return winner == Side::Red ? GameStatus::RedWins : GameStatus::BlackWins;
 }
@@ -20,7 +16,7 @@ GameStatus winStatus(Side winner) noexcept {
 TurnState applyTurn(const TurnState& state, const Move& move) {
     TurnState next;
     next.board = applyMove(state.board, move);
-    next.sideToMove = otherSide(state.sideToMove);
+    next.sideToMove = opponentOf(state.sideToMove);
     // Draw rules only apply between complete turns, never mid-capture sequence.
     next.noProgressPlies = (move.isCapture() || move.promoted) ? 0 : state.noProgressPlies + 1;
     return next;
@@ -29,7 +25,7 @@ TurnState applyTurn(const TurnState& state, const Move& move) {
 GameStatus statusOf(const TurnState& state, std::vector<Move>& legal) {
     legal.clear();
     const Side current = state.sideToMove;
-    const Side opponent = otherSide(current);
+    const Side opponent = opponentOf(current);
 
     if (state.board.countPieces(current) == 0) {
         return winStatus(opponent);
@@ -61,10 +57,6 @@ const Board& Game::board() const noexcept {
 
 Side Game::sideToMove() const noexcept {
     return currentState().state.sideToMove;
-}
-
-PositionKey Game::position() const noexcept {
-    return PositionKey{ board(), sideToMove() };
 }
 
 const TurnState& Game::turnState() const noexcept {
@@ -194,14 +186,12 @@ Game::Snapshot Game::makeSnapshot(TurnState state) const {
     // Wins take precedence over draws, so repetition only matters for an ongoing game.
     if (snapshot.status == GameStatus::Ongoing) {
         // Counts the new state itself plus earlier occurrences in the applied history.
-        int occurrences = 1;
-        for (const Snapshot& earlier : states_) {
-            if (earlier.state.sideToMove == state.sideToMove &&
-                earlier.state.board == state.board) {
-                ++occurrences;
-            }
-        }
-        if (occurrences >= 3) {
+        const auto occurrences =
+            std::count_if(states_.begin(), states_.end(), [&](const Snapshot& earlier) {
+                return earlier.state.sideToMove == state.sideToMove &&
+                       earlier.state.board == state.board;
+            });
+        if (occurrences + 1 >= 3) {
             snapshot.status = GameStatus::Draw;
             snapshot.legal.clear();
         }

@@ -26,7 +26,6 @@ enum class Evaluation {
 // Balance from `perspective`'s point of view: own minus the opponent's, higher is better.
 int evaluateMaterial(const Board& board, Side perspective);
 int evaluatePositional(const Board& board, Side perspective);
-int evaluate(const Board& board, Side perspective, Evaluation evaluation);
 
 struct SearchResult {
     // Empty when the side to move has no legal turn (the game is over).

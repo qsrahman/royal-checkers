@@ -29,10 +29,6 @@ bool isCenterSquare(Square square) noexcept {
     return square.row >= 2 && square.row <= 5 && square.col >= 2 && square.col <= 5;
 }
 
-Side otherSide(Side side) noexcept {
-    return side == Side::Red ? Side::Black : Side::Red;
-}
-
 // Score of a finished game for the side to move. A win scores higher the sooner it comes.
 int finishedScore(const TurnState& state, GameStatus status, int ply) {
     if (status == GameStatus::Draw) {
@@ -51,26 +47,19 @@ int mobility(const Board& board, Side side) {
 // Material plus the per-piece terms of Evaluation::Positional: everything except mobility.
 int evaluatePieces(const Board& board, Side perspective) {
     int score = 0;
-    for (int row = 0; row < kBoardSize; ++row) {
-        for (int col = 0; col < kBoardSize; ++col) {
-            const Square square{ row, col };
-            const auto piece = board.pieceAt(square);
-            if (!piece.has_value()) {
-                continue;
+    board.forEachPiece([&](Square square, const Piece& piece) {
+        int value = piece.type == PieceType::King ? kKingValue : kManValue;
+        value += isCenterSquare(square) ? kCenterBonus : 0;
+        if (piece.type == PieceType::Man) {
+            const int advanced =
+                piece.side == Side::Black ? square.row : kBoardSize - 1 - square.row;
+            value += advanced * kAdvancementPerRow;
+            if (advanced == kBoardSize - 2) {
+                value += kNearCrowning;
             }
-
-            int value = piece->type == PieceType::King ? kKingValue : kManValue;
-            value += isCenterSquare(square) ? kCenterBonus : 0;
-            if (piece->type == PieceType::Man) {
-                const int advanced = piece->side == Side::Black ? row : kBoardSize - 1 - row;
-                value += advanced * kAdvancementPerRow;
-                if (advanced == kBoardSize - 2) {
-                    value += kNearCrowning;
-                }
-            }
-            score += piece->side == perspective ? value : -value;
         }
-    }
+        score += piece.side == perspective ? value : -value;
+    });
     return score;
 }
 
@@ -82,7 +71,7 @@ int evaluateLeaf(const TurnState& state, const std::vector<Move>& legal, Evaluat
     }
     const int ownMobility = static_cast<int>(legal.size());
     return evaluatePieces(state.board, state.sideToMove) +
-           kMobilityPerMove * (ownMobility - mobility(state.board, otherSide(state.sideToMove)));
+           kMobilityPerMove * (ownMobility - mobility(state.board, opponentOf(state.sideToMove)));
 }
 
 // Counts visited positions and stops a search once `limit` is reached. A search that stops
@@ -144,13 +133,11 @@ private:
 int earlierOccurrences(const std::vector<PositionKey>& trail, const TurnState& state) {
     const std::size_t window =
         std::min(trail.size(), static_cast<std::size_t>(state.noProgressPlies));
-    int occurrences = 0;
-    for (std::size_t i = trail.size() - window; i < trail.size(); ++i) {
-        if (trail[i].sideToMove == state.sideToMove && trail[i].board == state.board) {
-            ++occurrences;
-        }
-    }
-    return occurrences;
+    return static_cast<int>(std::count_if(trail.end() - static_cast<std::ptrdiff_t>(window),
+                                          trail.end(), [&](const PositionKey& key) {
+                                              return key.sideToMove == state.sideToMove &&
+                                                     key.board == state.board;
+                                          }));
 }
 
 // The score of a position that needs no further search, if it is one: a finished game, a
@@ -282,28 +269,17 @@ SearchResult searchRoot(const TurnState& root, std::vector<Move> legal, int dept
 
 int evaluateMaterial(const Board& board, Side perspective) {
     int score = 0;
-    for (int row = 0; row < kBoardSize; ++row) {
-        for (int col = 0; col < kBoardSize; ++col) {
-            const auto piece = board.pieceAt(Square{ row, col });
-            if (!piece.has_value()) {
-                continue;
-            }
-            const int value = piece->type == PieceType::King ? kKingValue : kManValue;
-            score += piece->side == perspective ? value : -value;
-        }
-    }
+    board.forEachPiece([&](Square, const Piece& piece) {
+        const int value = piece.type == PieceType::King ? kKingValue : kManValue;
+        score += piece.side == perspective ? value : -value;
+    });
     return score;
 }
 
 int evaluatePositional(const Board& board, Side perspective) {
     return evaluatePieces(board, perspective) +
            kMobilityPerMove *
-               (mobility(board, perspective) - mobility(board, otherSide(perspective)));
-}
-
-int evaluate(const Board& board, Side perspective, Evaluation evaluation) {
-    return evaluation == Evaluation::Positional ? evaluatePositional(board, perspective)
-                                                : evaluateMaterial(board, perspective);
+               (mobility(board, perspective) - mobility(board, opponentOf(perspective)));
 }
 
 SearchResult searchMinimax(const TurnState& root, int depth, Evaluation evaluation,

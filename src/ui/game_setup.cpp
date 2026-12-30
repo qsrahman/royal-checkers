@@ -1,16 +1,15 @@
 #include "ui/game_setup.h"
 
-#include <algorithm>
-
 namespace checkers {
 
 bool canUndoTurns(const Game& game, const GameSetup& setup) {
     if (!setup.computer) {
         return game.canUndo();
     }
-    const std::vector<HistoryEntry> history = game.moveHistory();
-    return std::any_of(history.begin(), history.end(),
-                       [&](const HistoryEntry& entry) { return !setup.isComputer(entry.side); });
+    // Turns alternate and one side is the computer, so two applied turns include a human one;
+    // a single turn is the human's unless the computer opened.
+    const std::size_t applied = game.appliedCount();
+    return applied >= 2 || (applied == 1 && !setup.isComputer(game.initialState().sideToMove));
 }
 
 bool undoTurns(Game& game, const GameSetup& setup) {

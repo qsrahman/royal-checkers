@@ -183,20 +183,12 @@ void drawHighlights(wxGraphicsContext& gc, const BoardLayout& layout,
 }
 
 void drawPieces(wxGraphicsContext& gc, const BoardLayout& layout, const Board& board) {
-    for (int row = 0; row < kBoardSize; ++row) {
-        for (int col = 0; col < kBoardSize; ++col) {
-            const Square square{ row, col };
-            const auto piece = board.pieceAt(square);
-            if (!piece.has_value()) {
-                continue;
-            }
-            double x = 0.0;
-            double y = 0.0;
-            layout.squareOrigin(square, x, y);
-            drawPiece(gc, x + BoardLayout::kSquareSize / 2, y + BoardLayout::kSquareSize / 2,
-                      *piece);
-        }
-    }
+    board.forEachPiece([&](Square square, const Piece& piece) {
+        double x = 0.0;
+        double y = 0.0;
+        layout.squareOrigin(square, x, y);
+        drawPiece(gc, x + BoardLayout::kSquareSize / 2, y + BoardLayout::kSquareSize / 2, piece);
+    });
 }
 
 }  // namespace

@@ -7,8 +7,7 @@ namespace checkers {
 
 namespace {
 
-constexpr int kFileDeltas[] = { -1, 1 };
-constexpr int kRankDeltas[] = { -1, 1 };
+constexpr int kDiagonalDeltas[] = { -1, 1 };
 
 struct Jump {
     Square to;
@@ -26,19 +25,6 @@ bool isPromotionRank(Side side, int row) noexcept {
 
 bool isEmptyPlayableSquare(const Board& board, Square square) {
     return isPlayableSquare(square) && !board.pieceAt(square).has_value();
-}
-
-template <typename Callback>
-void forEachPiece(const Board& board, Side side, Callback&& callback) {
-    for (int row = 0; row < kBoardSize; ++row) {
-        for (int col = 0; col < kBoardSize; ++col) {
-            const Square square{ row, col };
-            const auto piece = board.pieceAt(square);
-            if (piece.has_value() && piece->side == side) {
-                callback(square, *piece);
-            }
-        }
-    }
 }
 
 void addJumpIfValid(std::vector<Jump>& jumps, const Board& board, Side side, Square from,
@@ -60,12 +46,12 @@ std::vector<Jump> singleJumps(const Board& board, Square from, Side side, PieceT
 
     if (type == PieceType::Man) {
         const int nextRow = from.row + 2 * forwardDelta(side);
-        for (const int dCol : kFileDeltas) {
+        for (const int dCol : kDiagonalDeltas) {
             addJumpIfValid(jumps, board, side, from, { nextRow, from.col + 2 * dCol });
         }
     } else {
-        for (const int dRow : kRankDeltas) {
-            for (const int dCol : kFileDeltas) {
+        for (const int dRow : kDiagonalDeltas) {
+            for (const int dCol : kDiagonalDeltas) {
                 addJumpIfValid(jumps, board, side, from,
                                { from.row + 2 * dRow, from.col + 2 * dCol });
             }
@@ -118,15 +104,15 @@ void appendOrdinaryMoves(std::vector<Move>& moves, const Board& board, Side side
                          const Piece& piece) {
     if (piece.type == PieceType::Man) {
         const int nextRow = from.row + forwardDelta(side);
-        for (const int dCol : kFileDeltas) {
+        for (const int dCol : kDiagonalDeltas) {
             const Square to{ nextRow, from.col + dCol };
             if (isEmptyPlayableSquare(board, to)) {
                 moves.push_back(Move{ from, { to }, {}, isPromotionRank(side, to.row) });
             }
         }
     } else {
-        for (const int dRow : kRankDeltas) {
-            for (const int dCol : kFileDeltas) {
+        for (const int dRow : kDiagonalDeltas) {
+            for (const int dCol : kDiagonalDeltas) {
                 const Square to{ from.row + dRow, from.col + dCol };
                 if (isEmptyPlayableSquare(board, to)) {
                     moves.push_back(Move{ from, { to }, {}, false });
@@ -141,8 +127,10 @@ void appendOrdinaryMoves(std::vector<Move>& moves, const Board& board, Side side
 std::vector<Move> generateOrdinaryMoves(const Board& board, Side side) {
     std::vector<Move> moves;
 
-    forEachPiece(board, side, [&](Square from, const Piece& piece) {
-        appendOrdinaryMoves(moves, board, side, from, piece);
+    board.forEachPiece([&](Square from, const Piece& piece) {
+        if (piece.side == side) {
+            appendOrdinaryMoves(moves, board, side, from, piece);
+        }
     });
     return moves;
 }
@@ -168,9 +156,11 @@ std::vector<Move> generateCaptureSequences(const Board& board, Side side, Square
 std::vector<Move> generateCaptures(const Board& board, Side side) {
     std::vector<Move> captures;
 
-    forEachPiece(board, side, [&](Square from, const Piece&) {
-        const std::vector<Move> sequences = generateCaptureSequences(board, side, from);
-        captures.insert(captures.end(), sequences.begin(), sequences.end());
+    board.forEachPiece([&](Square from, const Piece& piece) {
+        if (piece.side == side) {
+            const std::vector<Move> sequences = generateCaptureSequences(board, side, from);
+            captures.insert(captures.end(), sequences.begin(), sequences.end());
+        }
     });
     return captures;
 }
@@ -181,11 +171,6 @@ std::vector<Move> generateLegalMoves(const Board& board, Side side) {
         moves = generateOrdinaryMoves(board, side);
     }
     return moves;
-}
-
-bool isLegalMove(const Board& board, Side side, const Move& move) {
-    const std::vector<Move> legal = generateLegalMoves(board, side);
-    return std::find(legal.begin(), legal.end(), move) != legal.end();
 }
 
 Board applyMove(const Board& board, const Move& move) {

@@ -2,6 +2,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <numeric>
 #include <utility>
 
 #include "storage/file_io.h"
@@ -46,30 +47,14 @@ Json toJson(const ComputerRecord& record) {
 
 }  // namespace
 
-ComputerRecord& Statistics::vsComputer(Difficulty difficulty) noexcept {
-    return const_cast<ComputerRecord&>(std::as_const(*this).vsComputer(difficulty));
-}
-
-const ComputerRecord& Statistics::vsComputer(Difficulty difficulty) const noexcept {
-    switch (difficulty) {
-        case Difficulty::Easy:
-            return easy;
-        case Difficulty::Medium:
-            return medium;
-        case Difficulty::Hard:
-            break;
-    }
-    return hard;
-}
-
 ComputerRecord Statistics::totalVsComputer() const noexcept {
-    ComputerRecord total;
-    for (const ComputerRecord* record : { &easy, &medium, &hard }) {
-        total.wins += record->wins;
-        total.losses += record->losses;
-        total.draws += record->draws;
-    }
-    return total;
+    return std::accumulate(computer.begin(), computer.end(), ComputerRecord{},
+                           [](ComputerRecord total, const ComputerRecord& record) {
+                               total.wins += record.wins;
+                               total.losses += record.losses;
+                               total.draws += record.draws;
+                               return total;
+                           });
 }
 
 int Statistics::totalGames() const noexcept {
@@ -112,9 +97,9 @@ void recordResult(Statistics& statistics, const std::optional<ComputerOpponent>&
 std::string serializeStatistics(const Statistics& statistics) {
     Json root;
     root["version"] = kStatisticsVersion;
-    root["vsComputer"] = { { "easy", toJson(statistics.easy) },
-                           { "medium", toJson(statistics.medium) },
-                           { "hard", toJson(statistics.hard) } };
+    root["vsComputer"] = { { "easy", toJson(statistics.vsComputer(Difficulty::Easy)) },
+                           { "medium", toJson(statistics.vsComputer(Difficulty::Medium)) },
+                           { "hard", toJson(statistics.vsComputer(Difficulty::Hard)) } };
     root["local"] = { { "blackWins", statistics.local.blackWins },
                       { "redWins", statistics.local.redWins },
                       { "draws", statistics.local.draws } };
@@ -136,14 +121,15 @@ StatisticsResult parseStatistics(std::string_view text) {
     Statistics& statistics = result.statistics;
     const auto computer = root.find("vsComputer");
     const auto local = root.find("local");
-    const bool valid = computer != root.end() && computer->is_object() &&
-                       readComputerRecord(*computer, "easy", statistics.easy) &&
-                       readComputerRecord(*computer, "medium", statistics.medium) &&
-                       readComputerRecord(*computer, "hard", statistics.hard) &&
-                       local != root.end() && local->is_object() &&
-                       readCount(*local, "blackWins", statistics.local.blackWins) &&
-                       readCount(*local, "redWins", statistics.local.redWins) &&
-                       readCount(*local, "draws", statistics.local.draws);
+    const bool valid =
+        computer != root.end() && computer->is_object() &&
+        readComputerRecord(*computer, "easy", statistics.vsComputer(Difficulty::Easy)) &&
+        readComputerRecord(*computer, "medium", statistics.vsComputer(Difficulty::Medium)) &&
+        readComputerRecord(*computer, "hard", statistics.vsComputer(Difficulty::Hard)) &&
+        local != root.end() && local->is_object() &&
+        readCount(*local, "blackWins", statistics.local.blackWins) &&
+        readCount(*local, "redWins", statistics.local.redWins) &&
+        readCount(*local, "draws", statistics.local.draws);
     if (!valid) {
         return refuse("the statistics are missing, incomplete, or out of range");
     }

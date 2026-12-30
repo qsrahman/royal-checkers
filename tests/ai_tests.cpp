@@ -334,14 +334,6 @@ TEST(EvaluatePositionalTest, TheSearchHorizonScoresLikeThePublicEvaluator) {
     EXPECT_EQ(searchMinimax(start, 1, Evaluation::Positional).score, expected);
 }
 
-TEST(EvaluateTest, SelectsTheRequestedEvaluation) {
-    const Board board = positionAfter(10).board;
-    EXPECT_EQ(evaluate(board, Side::Black, Evaluation::Material),
-              evaluateMaterial(board, Side::Black));
-    EXPECT_EQ(evaluate(board, Side::Red, Evaluation::Positional),
-              evaluatePositional(board, Side::Red));
-}
-
 constexpr Difficulty kAllDifficulties[] = { Difficulty::Easy, Difficulty::Medium,
                                             Difficulty::Hard };
 

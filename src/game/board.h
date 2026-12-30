@@ -49,6 +49,10 @@ constexpr bool isPlayableSquare(Square square) noexcept {
     return isOnBoard(square) && ((square.row + square.col) % 2 == 1);
 }
 
+constexpr Side opponentOf(Side side) noexcept {
+    return side == Side::Red ? Side::Black : Side::Red;
+}
+
 class Board {
 public:
     Board() = default;
@@ -61,6 +65,19 @@ public:
     void clearSquare(Square square);
 
     int countPieces(Side side) const noexcept;
+
+    // Calls callback(Square, Piece) for every piece, in row-major order.
+    template <typename Callback>
+    void forEachPiece(Callback&& callback) const {
+        for (int row = 0; row < kBoardSize; ++row) {
+            for (int col = 0; col < kBoardSize; ++col) {
+                const Square square{ row, col };
+                if (const auto piece = pieceAt(square)) {
+                    callback(square, *piece);
+                }
+            }
+        }
+    }
 
     bool operator==(const Board& other) const noexcept;
     bool operator!=(const Board& other) const noexcept;

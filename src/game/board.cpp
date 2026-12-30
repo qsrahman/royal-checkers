@@ -1,5 +1,6 @@
 #include "game/board.h"
 
+#include <algorithm>
 #include <cassert>
 
 namespace checkers {
@@ -56,13 +57,9 @@ void Board::clearSquare(Square square) {
 }
 
 int Board::countPieces(Side side) const noexcept {
-    int count = 0;
-    for (const auto& square : squares_) {
-        if (square.has_value() && square->side == side) {
-            ++count;
-        }
-    }
-    return count;
+    return static_cast<int>(std::count_if(
+        squares_.begin(), squares_.end(),
+        [side](const auto& square) { return square.has_value() && square->side == side; }));
 }
 
 bool Board::operator==(const Board& other) const noexcept {

@@ -79,12 +79,12 @@ TEST(StatisticsTest, DifficultiesAreKeptApart) {
                  GameStatus::RedWins);
     recordResult(statistics, ComputerOpponent{ Side::Red, Difficulty::Hard }, GameStatus::Draw);
 
-    EXPECT_EQ(statistics.easy.wins, 1);
-    EXPECT_EQ(statistics.medium.losses, 1);
-    EXPECT_EQ(statistics.hard.draws, 1);
-    EXPECT_EQ(statistics.easy.games(), 1);
-    EXPECT_EQ(statistics.medium.games(), 1);
-    EXPECT_EQ(statistics.hard.games(), 1);
+    EXPECT_EQ(statistics.vsComputer(Difficulty::Easy).wins, 1);
+    EXPECT_EQ(statistics.vsComputer(Difficulty::Medium).losses, 1);
+    EXPECT_EQ(statistics.vsComputer(Difficulty::Hard).draws, 1);
+    EXPECT_EQ(statistics.vsComputer(Difficulty::Easy).games(), 1);
+    EXPECT_EQ(statistics.vsComputer(Difficulty::Medium).games(), 1);
+    EXPECT_EQ(statistics.vsComputer(Difficulty::Hard).games(), 1);
 }
 
 TEST(StatisticsTest, AnOngoingGameIsNeverRecorded) {
@@ -191,10 +191,10 @@ void expectRefused(const Json& json) {
 TEST(StatisticsFormatTest, RoundTripsEveryCounter) {
     Statistics statistics;
     int next = 1;
-    for (ComputerRecord* record : { &statistics.easy, &statistics.medium, &statistics.hard }) {
-        record->wins = next++;
-        record->losses = next++;
-        record->draws = next++;
+    for (ComputerRecord& record : statistics.computer) {
+        record.wins = next++;
+        record.losses = next++;
+        record.draws = next++;
     }
     statistics.local.blackWins = next++;
     statistics.local.redWins = next++;
@@ -289,8 +289,8 @@ TEST(StatisticsFormatTest, RefusesBadCounters) {
 
 TEST(StatisticsFormatTest, AMaximumSizedFileStillSumsWithoutOverflow) {
     Statistics statistics;
-    for (ComputerRecord* record : { &statistics.easy, &statistics.medium, &statistics.hard }) {
-        record->wins = record->losses = record->draws = kMaxStatisticCount;
+    for (ComputerRecord& record : statistics.computer) {
+        record.wins = record.losses = record.draws = kMaxStatisticCount;
     }
     statistics.local.blackWins = statistics.local.redWins = statistics.local.draws =
         kMaxStatisticCount;
@@ -330,7 +330,7 @@ TEST_F(StatisticsFileTest, SavesAndLoadsAndASecondSaveReplacesTheFirst) {
 
     const StatisticsResult loaded = loadStatisticsFromFile(path);
     ASSERT_TRUE(loaded.error.empty()) << loaded.error;
-    EXPECT_EQ(loaded.statistics.hard.wins, 1);
+    EXPECT_EQ(loaded.statistics.vsComputer(Difficulty::Hard).wins, 1);
     EXPECT_EQ(loaded.statistics.local.draws, 1);
     EXPECT_EQ(loaded.statistics.totalGames(), 2);
 }

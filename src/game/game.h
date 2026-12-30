@@ -62,9 +62,6 @@ public:
     const Board& board() const noexcept;
     Side sideToMove() const noexcept;
 
-    // Lightweight snapshot for consumers that must not share Game state, such as
-    // an AI search worker.
-    PositionKey position() const noexcept;
     // Position plus no-progress counter, for search. Repetition history is not included.
     const TurnState& turnState() const noexcept;
 
