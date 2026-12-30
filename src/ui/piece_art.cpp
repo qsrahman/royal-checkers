@@ -34,6 +34,15 @@ wxGraphicsPen strokePen(wxGraphicsContext& gc, const wxColour& colour, double wi
     return gc.CreatePen(wxGraphicsPenInfo(colour).Width(width));
 }
 
+bool isDarkAppearance() {
+    return wxSystemSettings::GetAppearance().IsDark();
+}
+
+wxColour pageColour() {
+    return isDarkAppearance() ? wxSystemSettings::GetColour(wxSYS_COLOUR_3DFACE)
+                              : wxColour(0xF5, 0xF0, 0xE6);
+}
+
 void drawPiece(wxGraphicsContext& gc, double cx, double cy, const Piece& piece) {
     const bool red = piece.side == Side::Red;
     const wxColour& light = red ? kRedLight : kBlackLight;

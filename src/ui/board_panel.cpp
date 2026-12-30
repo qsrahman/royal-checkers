@@ -329,7 +329,8 @@ void BoardPanel::OnPaint(wxPaintEvent&) {
     }
 
     const wxSize size = GetClientSize();
-    gc->SetBrush(wxBrush(wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOW)));
+    gc->SetBrush(wxBrush(isDarkAppearance() ? wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOW)
+                                            : pageColour()));
     gc->SetPen(wxNullPen);
     gc->DrawRectangle(0, 0, size.GetWidth(), size.GetHeight());
 

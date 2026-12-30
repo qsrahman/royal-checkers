@@ -70,6 +70,7 @@ private:
         CapturedStrip* captured = nullptr;
     };
 
+    void ApplyPageColour();
     PlayerRow BuildPlayerCard(Side side);
     void FitHistoryColumns();
 

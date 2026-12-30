@@ -42,10 +42,6 @@ wxColour blend(const wxColour& from, const wxColour& to, double amount) {
                     wxColour::AlphaBlend(to.Blue(), from.Blue(), amount));
 }
 
-bool isDark() {
-    return wxSystemSettings::GetAppearance().IsDark();
-}
-
 }  // namespace
 
 // A softly filled rounded panel. With the accent on it gets a gold border and tint, which is
@@ -71,20 +67,28 @@ private:
         if (!gc) {
             return;
         }
-        // The window background and a card slightly off it: lighter in dark mode, white in light.
-        const wxColour page = wxSystemSettings::GetColour(wxSYS_COLOUR_3DFACE);
-        const wxColour fill =
-            isDark() ? page.ChangeLightness(128) : wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOW);
-        const wxColour edge = page.ChangeLightness(isDark() ? 160 : 84);
+        // The page and a card off it: lighter in dark mode, white with a warm edge and a faint
+        // shadow in light mode.
+        const wxColour page = pageColour();
+        const wxColour fill = isDarkAppearance() ? page.ChangeLightness(128)
+                                                 : wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOW);
+        const wxColour edge =
+            isDarkAppearance() ? page.ChangeLightness(160) : wxColour(0xD9, 0xCE, 0xBA);
         const wxSize size = GetClientSize();
 
         gc->SetBrush(wxBrush(page));
         gc->SetPen(wxNullPen);
         gc->DrawRectangle(0, 0, size.GetWidth(), size.GetHeight());
 
-        gc->SetBrush(wxBrush(accent_ ? blend(fill, kAccentGold, isDark() ? 0.16 : 0.28) : fill));
+        if (!isDarkAppearance()) {
+            gc->SetBrush(wxBrush(wxColour(0x50, 0x32, 0x14, 22)));
+            gc->DrawRoundedRectangle(1.0, 2.0, size.GetWidth() - 2.0, size.GetHeight() - 2.0,
+                                     kCardRadius);
+        }
+        const double tint = isDarkAppearance() ? 0.16 : 0.28;
+        gc->SetBrush(wxBrush(accent_ ? blend(fill, kAccentGold, tint) : fill));
         gc->SetPen(strokePen(*gc, accent_ ? kAccentGold : edge, accent_ ? 2.0 : 1.0));
-        gc->DrawRoundedRectangle(1.0, 1.0, size.GetWidth() - 2.0, size.GetHeight() - 2.0,
+        gc->DrawRoundedRectangle(1.0, 1.0, size.GetWidth() - 3.0, size.GetHeight() - 3.0,
                                  kCardRadius);
     }
 
@@ -236,6 +240,14 @@ SidebarPanel::SidebarPanel(wxWindow* parent) : wxPanel(parent, wxID_ANY) {
 
     SetSizer(root);
 
+    // Native children draw on this; the cards paint the same color around themselves.
+    ApplyPageColour();
+    Bind(wxEVT_SYS_COLOUR_CHANGED, [this](wxSysColourChangedEvent& event) {
+        ApplyPageColour();
+        Refresh();
+        event.Skip();
+    });
+
     history_->Bind(wxEVT_SIZE, [this](wxSizeEvent& event) {
         FitHistoryColumns();
         event.Skip();
@@ -246,6 +258,14 @@ SidebarPanel::SidebarPanel(wxWindow* parent) : wxPanel(parent, wxID_ANY) {
     redoButton_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { call(onRedo_); });
     black_.name->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { call(onNamesChanged_); });
     red_.name->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { call(onNamesChanged_); });
+}
+
+void SidebarPanel::ApplyPageColour() {
+    if (isDarkAppearance()) {
+        SetBackgroundColour(wxNullColour);
+    } else {
+        SetBackgroundColour(pageColour());
+    }
 }
 
 SidebarPanel::PlayerRow SidebarPanel::BuildPlayerCard(Side side) {
