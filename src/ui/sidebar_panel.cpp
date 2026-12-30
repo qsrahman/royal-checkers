@@ -211,12 +211,16 @@ SidebarPanel::SidebarPanel(wxWindow* parent) : wxPanel(parent, wxID_ANY) {
     historyLabel->SetForegroundColour(wxSystemSettings::GetColour(wxSYS_COLOUR_GRAYTEXT));
     root->Add(historyLabel, wxSizerFlags().Border(wxLEFT | wxRIGHT | wxTOP, kPad));
 
-    history_ = new wxListCtrl(this, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+    historyCard_ = new CardPanel(this);
+    history_ = new wxListCtrl(historyCard_, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                               wxLC_REPORT | wxLC_SINGLE_SEL);
     history_->InsertColumn(0, "#");
     history_->InsertColumn(1, "Black");
     history_->InsertColumn(2, "Red");
-    root->Add(history_, wxSizerFlags(1).Expand().Border(wxLEFT | wxRIGHT | wxTOP, kGap));
+    auto* historyBox = new wxBoxSizer(wxVERTICAL);
+    historyBox->Add(history_, wxSizerFlags(1).Expand().Border(wxALL, kCardPad));
+    historyCard_->SetSizer(historyBox);
+    root->Add(historyCard_, wxSizerFlags(1).Expand().Border(wxLEFT | wxRIGHT | wxTOP, kGap));
 
     noMoves_ = new wxStaticText(this, wxID_ANY, "No moves yet", wxDefaultPosition, wxDefaultSize,
                                 wxALIGN_CENTRE_HORIZONTAL);
@@ -377,7 +381,7 @@ void SidebarPanel::SetState(const SidebarState& state) {
         history_->EnsureVisible(index - 1);
     }
     history_->Thaw();
-    history_->Show(index > 0);
+    historyCard_->Show(index > 0);
     noMoves_->Show(index == 0);
 
     undoButton_->Enable(state.canUndo);

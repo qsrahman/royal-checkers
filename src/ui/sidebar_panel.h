@@ -82,6 +82,7 @@ private:
     CardPanel* statusCard_ = nullptr;
     PieceSwatch* statusPiece_ = nullptr;
     wxStaticText* status_ = nullptr;
+    wxPanel* historyCard_ = nullptr;
     wxListCtrl* history_ = nullptr;
     wxStaticText* noMoves_ = nullptr;
     wxButton* undoButton_ = nullptr;

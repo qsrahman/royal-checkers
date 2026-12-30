@@ -5,6 +5,7 @@
 #include "storage/file_io.h"
 #include "ui/dialogs.h"
 #include "ui/game_text.h"
+#include "ui/piece_art.h"
 
 namespace checkers {
 
@@ -44,7 +45,7 @@ void ReportDamagedFile(wxWindow* parent, const std::filesystem::path& path, cons
 }  // namespace
 
 MainFrame::MainFrame()
-    : wxFrame(nullptr, wxID_ANY, "Royal Checkers", wxDefaultPosition, wxSize(1040, 660)),
+    : wxFrame(nullptr, wxID_ANY, "Royal Checkers", wxDefaultPosition, wxSize(980, 660)),
       boardPanel_(new BoardPanel(this)),
       sidebar_(new SidebarPanel(this)),
       statusTimer_(this) {
@@ -60,6 +61,9 @@ MainFrame::MainFrame()
     CreateStatusBar();
     SetStatusBarPane(-1);
     GetStatusBar()->SetFont(GetStatusBar()->GetFont().Larger());
+    if (!isDarkAppearance()) {
+        GetStatusBar()->SetBackgroundColour(pageColour());
+    }
     BuildMenuBar();
     Bind(wxEVT_TIMER, [this](wxTimerEvent&) { SetStatusText(""); }, statusTimer_.GetId());
 
