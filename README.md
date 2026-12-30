@@ -6,7 +6,7 @@ A classic American/English Checkers desktop game for macOS, built with C++17 and
 
 ## Status
 
-Complete for the first release (version 0.9.1). Royal Checkers plays standard American/English Checkers for two people or against the computer at Easy, Medium, and Hard, with undo/redo, move history, save and load of one game, statistics, and sound settings. It builds into a self-contained `.app` and a `.dmg` (not notarized; see Packaging), and a headless test suite (`ctest`) covers the rules, AI, and persistence. The board can be played with the mouse or the keyboard (see Controls). See [DECISIONS.md](DECISIONS.md) for recorded decisions.
+Complete for the first release (the current version is set in `CMakeLists.txt`). Royal Checkers plays standard American/English Checkers for two people or against the computer at Easy, Medium, and Hard, with undo/redo, move history, save and load of one game, statistics, and sound settings. It builds into a self-contained `.app` and a `.dmg` (not notarized; see Packaging), and a headless test suite (`ctest`) covers the rules, AI, and persistence. The board can be played with the mouse or the keyboard (see Controls). See [DECISIONS.md](DECISIONS.md) for recorded decisions.
 
 ## Controls
 

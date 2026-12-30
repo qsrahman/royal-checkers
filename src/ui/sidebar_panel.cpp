@@ -73,7 +73,7 @@ private:
         const wxColour fill = isDarkAppearance() ? page.ChangeLightness(128)
                                                  : wxSystemSettings::GetColour(wxSYS_COLOUR_WINDOW);
         const wxColour edge =
-            isDarkAppearance() ? page.ChangeLightness(160) : wxColour(0xD9, 0xCE, 0xBA);
+            isDarkAppearance() ? page.ChangeLightness(140) : wxColour(0xD9, 0xCE, 0xBA);
         const wxSize size = GetClientSize();
 
         gc->SetBrush(wxBrush(page));
@@ -218,7 +218,7 @@ SidebarPanel::SidebarPanel(wxWindow* parent) : wxPanel(parent, wxID_ANY) {
     history_->InsertColumn(1, "Black");
     history_->InsertColumn(2, "Red");
     auto* historyBox = new wxBoxSizer(wxVERTICAL);
-    historyBox->Add(history_, wxSizerFlags(1).Expand().Border(wxALL, kCardPad));
+    historyBox->Add(history_, wxSizerFlags(1).Expand().Border(wxALL, kGap / 2));
     historyCard_->SetSizer(historyBox);
     root->Add(historyCard_, wxSizerFlags(1).Expand().Border(wxLEFT | wxRIGHT | wxTOP, kGap));
 

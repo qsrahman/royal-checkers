@@ -61,9 +61,11 @@ MainFrame::MainFrame()
     CreateStatusBar();
     SetStatusBarPane(-1);
     GetStatusBar()->SetFont(GetStatusBar()->GetFont().Larger());
-    if (!isDarkAppearance()) {
-        GetStatusBar()->SetBackgroundColour(pageColour());
-    }
+    ApplyStatusBarColour();
+    Bind(wxEVT_SYS_COLOUR_CHANGED, [this](wxSysColourChangedEvent& event) {
+        ApplyStatusBarColour();
+        event.Skip();
+    });
     BuildMenuBar();
     Bind(wxEVT_TIMER, [this](wxTimerEvent&) { SetStatusText(""); }, statusTimer_.GetId());
 
@@ -393,6 +395,16 @@ void MainFrame::ShowAbout() {
     info.SetDescription("American/English Checkers for two players or against the computer.");
     info.SetCopyright("Copyright (c) 2026 Que (qsrahman). MIT License.");
     wxAboutBox(info, this);
+}
+
+// The bar keeps the system look in dark mode; in light mode it takes the page color.
+void MainFrame::ApplyStatusBarColour() {
+    if (isDarkAppearance()) {
+        GetStatusBar()->SetBackgroundColour(wxNullColour);
+    } else {
+        GetStatusBar()->SetBackgroundColour(pageColour());
+    }
+    GetStatusBar()->Refresh();
 }
 
 void MainFrame::ShowStatus(const wxString& text) {

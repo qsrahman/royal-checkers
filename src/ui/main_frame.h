@@ -57,6 +57,7 @@ private:
     // Shows a short confirmation in the status bar, cleared after a few seconds. Failures and
     // questions stay dialogs: they need an answer or must not be missed.
     void ShowStatus(const wxString& text);
+    void ApplyStatusBarColour();
     // Counts the game in the statistics the first time it is seen finished, and saves them.
     void RecordResultIfFinished();
     // Plays the sound for a turn just played; silent when muted.
